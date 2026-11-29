@@ -68,11 +68,17 @@ export function ItemDetail({ id }: { id: number }) {
         </View>
 
         <View style={{ paddingTop: 20, paddingHorizontal: 22, gap: 6 }}>
-          <Tap onPress={() => openSheet({ type: 'vis', listId: list.id })} accessibilityLabel={`${list.name}, ${visWord(list.vis)}. Change who sees it`} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
-            <SectionLabel>
-              {list.name} · {visWord(list.vis)}
-            </SectionLabel>
-          </Tap>
+          {/* The list's name is the obvious place to look for "put this on
+              another list" — so the move sits right beside it, rather than the
+              name quietly opening who-sees-it instead. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Tap onPress={() => openSheet({ type: 'vis', listId: list.id })} accessibilityLabel={`${list.name}, ${visWord(list.vis)}. Change who sees it`} style={{ minHeight: 32, justifyContent: 'center', flexShrink: 1 }}>
+              <SectionLabel>
+                {list.name} · {visWord(list.vis)}
+              </SectionLabel>
+            </Tap>
+            <TextLink label="Move" size={13} onPress={() => openSheet({ type: 'move', ids: [item.id] })} accessibilityLabel={`Move to another list`} style={{ minHeight: 32, justifyContent: 'center' }} />
+          </View>
           <T size={26} w={300} style={{ letterSpacing: -0.6, lineHeight: 32 }}>
             {item.name}
           </T>

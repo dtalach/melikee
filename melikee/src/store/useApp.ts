@@ -175,6 +175,12 @@ export type IdeaCard = Idea & { image?: string; state?: 'wanted' | 'dismissed' }
 type Session = {
   stack: Route[];
   sheet: Sheet | null;
+  /**
+   * A screen has taken the bottom of the window for its own toolbar — the
+   * list page while picking shinies. The dock is mounted after the screen, so
+   * nothing inside the screen can sit above it; the shell has to step it aside.
+   */
+  dockHidden: boolean;
   toast: { msg: string; key: number } | null;
   capture: Capture;
   filing: { itemId: number; key: number } | null;
@@ -217,6 +223,13 @@ type Actions = {
   addItem: (it: Omit<Item, 'id' | 'createdAt'>, opts?: { file?: boolean }) => number;
   updateItem: (id: number, patch: Partial<Item>) => void;
   removeItem: (id: number) => void;
+  /**
+   * Re-file shinies onto another list. Publishing follows on its own: the
+   * shared pages are rebuilt from lists + items, so a shiny moved onto a
+   * shared list appears there and one moved off it disappears.
+   */
+  moveItems: (ids: number[], to: string) => void;
+  setDockHidden: (hidden: boolean) => void;
 
   // lists
   createList: (l: { name: string; vis: Vis; accent: string; date?: MonthDay }) => string;
@@ -328,6 +341,7 @@ export const useApp = create<AppState>()(
     (set, get) => ({
       ...freshContent(),
       stack: [{ name: 'feed' }],
+      dockHidden: false,
       sheet: null,
       toast: null,
       capture: idleCapture,
@@ -627,6 +641,11 @@ export const useApp = create<AppState>()(
       },
       updateItem: (id, patch) => set((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
       removeItem: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
+      setDockHidden: (dockHidden) => set({ dockHidden }),
+      moveItems: (ids, to) => {
+        const want = new Set(ids);
+        set((s) => ({ items: s.items.map((i) => (want.has(i.id) ? { ...i, list: to } : i)) }));
+      },
 
       createList: ({ name, vis, accent, date }) => {
         const id = `l${Date.now().toString(36)}`;
@@ -917,7 +936,8 @@ export const useApp = create<AppState>()(
       version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => {
-        const { stack, sheet, toast, capture, filing, publishState, homeTab, ideasLoading, ideasError, ...rest } = s;
+        const { stack, sheet, toast, capture, filing, publishState, homeTab, ideasLoading, ideasError, dockHidden, ...rest } = s;
+        void dockHidden;
         void homeTab;
         void publishState;
         void ideasLoading;
