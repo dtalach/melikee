@@ -3,7 +3,7 @@ import { useApp } from '@/store/useApp';
 import { SheetFrame } from '@/ui/primitives';
 import { BdaySheet, CleanupSheet, HandleSheet, NotifSettingsSheet, ParentSheet, PrivacySheet, SizesSheet } from './AccountSheets';
 import { ConfirmSheet, FeedItemSheet, InviteSheet } from './PeopleSheets';
-import { ListSettingsSheet, NewListSheet, ShareSheet, VisSheet } from './ListSheets';
+import { ListSettingsSheet, MoveSheet, NewListSheet, ShareSheet, VisSheet } from './ListSheets';
 
 export function Sheets({ sheet }: { sheet: Sheet }) {
   const close = useApp((s) => s.closeSheet);
@@ -20,6 +20,8 @@ function Body({ sheet }: { sheet: Sheet }) {
       return <ShareSheet listId={sheet.listId} />;
     case 'vis':
       return <VisSheet listId={sheet.listId} />;
+    case 'move':
+      return <MoveSheet ids={sheet.ids} />;
     case 'newList':
       return <NewListSheet />;
     case 'listSettings':

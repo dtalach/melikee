@@ -34,6 +34,7 @@ export function Shell() {
   const onboarded = useApp((s) => s.onboarded);
   // Every account is a verified phone; anyone without one is asked once.
   const verified = useApp((s) => !!s.phone);
+  const dockHidden = useApp((s) => s.dockHidden);
   const route = useApp((s) => s.stack[s.stack.length - 1]);
   const sheet = useApp((s) => s.sheet);
   const insets = useSafeAreaInsets();
@@ -102,7 +103,7 @@ export function Shell() {
       <View style={{ flex: 1, paddingTop: fullBleed ? 0 : insets.top }}>
         <Screen route={route} />
       </View>
-      {DOCKED.includes(route.name) ? <Dock route={route} /> : null}
+      {DOCKED.includes(route.name) && !dockHidden ? <Dock route={route} /> : null}
       <FilingTray onCamera={route.name === 'camera'} />
       <Toast />
       {sheet ? <Sheets sheet={sheet} /> : null}

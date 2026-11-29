@@ -211,6 +211,8 @@ export type Sheet =
   | { type: 'newList' }
   | { type: 'listSettings'; listId: string }
   | { type: 'vis'; listId: string }
+  /** Move one shiny or several to another list. */
+  | { type: 'move'; ids: number[] }
   | { type: 'notifSettings' }
   | { type: 'privacy' }
   | { type: 'handle' }

@@ -5,7 +5,8 @@ import { Share as NativeShare, TextInput, View } from 'react-native';
 import { DAYS, label, MONTHS, type Month } from '@/lib/dates';
 import { LinkStatus } from '@/components/LinkStatus';
 import { listLink } from '@/lib/links';
-import { friendsWithAccess, listById, listDays, useApp } from '@/store/useApp';
+import { friendsWithAccess, listById, listDays, useApp, visSummary } from '@/store/useApp';
+import { VisIcon } from '@/screens/shared';
 import type { LinkExpiry, Vis } from '@/store/types';
 import { brand, font, listColors, palette } from '@/theme/tokens';
 import { Chevron, LinkIcon, Lock, People } from '@/ui/icons';
@@ -348,6 +349,80 @@ export function ListSettingsSheet({ listId }: { listId: string }) {
       <T size={11} color={palette.muted} style={{ textAlign: 'center' }}>
         {isMain ? 'My wants is where new shinies land by default.' : 'Archive keeps it for next year. Delete removes its shinies too.'}
       </T>
+    </>
+  );
+}
+
+/** How far a list reaches, so a move can tell whether it widened who sees a shiny. */
+const REACH: Record<Vis, number> = { me: 0, friends: 1, invite: 2 };
+
+/**
+ * Move one shiny or several onto another list.
+ *
+ * One tap on a list does it — no confirm step. Each row says who sees that
+ * list, because a move is also a visibility change: something taken off a
+ * private list and put on Christmas is now something your friends can see.
+ */
+export function MoveSheet({ ids }: { ids: number[] }) {
+  const s = useApp((st) => st);
+  const moving = s.items.filter((i) => ids.includes(i.id));
+  // Every selected shiny already on one list: that list is "here now".
+  const from = moving.length && moving.every((i) => i.list === moving[0].list) ? moving[0].list : null;
+  const n = moving.length;
+
+  const move = (to: string) => {
+    const dest = listById(s, to);
+    if (to === from) {
+      s.closeSheet();
+      return;
+    }
+    const wider = moving.some((i) => REACH[dest.vis] > REACH[listById(s, i.list).vis]);
+    s.moveItems(ids, to);
+    s.closeSheet();
+    const what = n === 1 ? moving[0].name : `${n} shinies`;
+    s.showToast(
+      wider
+        ? `Moved to ${dest.name} — ${dest.vis === 'invite' ? 'friends and anyone with the link' : 'friends'} can see ${n === 1 ? 'it' : 'them'} now`
+        : `${what} moved to ${dest.name}`,
+    );
+  };
+
+  return (
+    <>
+      <SheetTitle>{n === 1 ? 'Move to…' : `Move ${n} shinies to…`}</SheetTitle>
+      <View style={{ gap: 2 }}>
+        {s.lists.map((l) => {
+          const here = l.id === from;
+          return (
+            <Tap
+              key={l.id}
+              onPress={() => move(l.id)}
+              accessibilityRole="button"
+              accessibilityLabel={here ? `${l.name}, already here` : `Move to ${l.name}, ${visSummary(s, l)}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderTopWidth: 1, borderTopColor: palette.vio33 }}
+            >
+              <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: palette.inset, alignItems: 'center', justifyContent: 'center' }}>
+                <VisIcon vis={l.vis} size={14} color={palette.text} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T size={15} numberOfLines={1}>
+                  {l.name}
+                </T>
+                <T size={13} color={palette.muted} numberOfLines={1}>
+                  {visSummary(s, l)}
+                </T>
+              </View>
+              {here ? (
+                <T size={13} color={palette.muted}>
+                  here now
+                </T>
+              ) : (
+                <Chevron size={14} color={palette.muted} dir="right" />
+              )}
+            </Tap>
+          );
+        })}
+      </View>
     </>
   );
 }

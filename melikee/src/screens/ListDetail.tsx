@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { priceValue } from '@/lib/match';
 import { listById, useApp, visSummary } from '@/store/useApp';
 import type { Item } from '@/store/types';
-import { palette } from '@/theme/tokens';
+import { brand, palette } from '@/theme/tokens';
 import { Appear } from '@/ui/motion';
-import { BackHeader, GhostButton, OptionPill, PhotoBox, T, Tap } from '@/ui/primitives';
+import { BackHeader, GhostButton, LimeButton, OptionPill, PhotoBox, T, Tap, TextLink } from '@/ui/primitives';
 import { VisIcon } from './shared';
 
 export type SortKey = 'star' | 'new' | 'price';
@@ -39,7 +40,33 @@ export function SortRow({ by, onPick, note }: { by: SortKey; onPick: (k: SortKey
 export function ListDetail({ id }: { id: string }) {
   const s = useApp((st) => st);
   const list = listById(s, id);
+  const insets = useSafeAreaInsets();
   const [by, setBy] = useState<SortKey>('star');
+
+  /**
+   * Picking several shinies at once. Sorting a pile of captures into Birthday
+   * and Christmas is the job that was missing: one at a time, through each
+   * item's own page, it was a dozen round trips. Null means not selecting.
+   */
+  const [picked, setPicked] = useState<Set<number> | null>(null);
+  const selecting = picked !== null;
+  const toggle = (itemId: number) =>
+    setPicked((cur) => {
+      const next = new Set(cur ?? []);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  const done = () => setPicked(null);
+
+  // Our toolbar takes the dock's place while picking. Cleared on the way out
+  // too, so leaving mid-pick — back gesture, a tab, a notification — can never
+  // strand the app without its dock.
+  const setDockHidden = s.setDockHidden;
+  useEffect(() => {
+    setDockHidden(selecting);
+    return () => setDockHidden(false);
+  }, [selecting, setDockHidden]);
   const items = sortItems(
     s.items.filter((i) => i.list === list.id),
     by,
@@ -50,8 +77,8 @@ export function ListDetail({ id }: { id: string }) {
     <Appear style={{ flex: 1 }}>
       <View style={{ paddingTop: 14, paddingHorizontal: 22, paddingBottom: 12 }}>
         <BackHeader
-          title={list.name}
-          onBack={s.back}
+          title={selecting ? (picked.size ? `${picked.size} selected` : 'Pick shinies') : list.name}
+          onBack={selecting ? done : s.back}
           sub={
             <Tap
               onPress={() => s.openSheet({ type: 'vis', listId: list.id })}
@@ -66,7 +93,13 @@ export function ListDetail({ id }: { id: string }) {
             </Tap>
           }
           right={
+            selecting ? (
+              <TextLink label="Done" onPress={done} size={14} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }} />
+            ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {items.length ? (
+                <TextLink label="Select" onPress={() => setPicked(new Set())} size={14} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }} />
+              ) : null}
               {list.vis !== 'me' ? <GhostButton label="Share" size={12} pad={6} onPress={() => s.openSheet({ type: 'share', listId: list.id })} /> : null}
               <Tap onPress={() => s.openSheet({ type: 'listSettings', listId: list.id })} accessibilityLabel="List settings" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <T size={18} color={palette.text}>
@@ -74,11 +107,13 @@ export function ListDetail({ id }: { id: string }) {
                 </T>
               </Tap>
             </View>
+            )
           }
         />
       </View>
       <SortRow by={by} onPick={setBy} note="★ = really want" />
       <ScrollView contentContainerStyle={{ paddingTop: 2, paddingHorizontal: 22, paddingBottom: 110, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }}>
+        {selecting ? null : (
         <Tap
           onPress={() => s.openCamera({ dest: list.id })}
           style={{ width: '47.5%', aspectRatio: 1, alignSelf: 'flex-start', backgroundColor: palette.inset, borderRadius: 6, alignItems: 'center', justifyContent: 'center', gap: 6 }}
@@ -90,15 +125,50 @@ export function ListDetail({ id }: { id: string }) {
             Add to {list.name}
           </T>
         </Tap>
-        {items.map((it) => (
-          <Tap key={it.id} onPress={() => s.go({ name: 'item', id: it.id })} style={{ width: '47.5%', gap: 8 }}>
-            <View style={{ borderRadius: 6, overflow: 'hidden' }}>
+        )}
+        {items.map((it) => {
+          const on = !!picked?.has(it.id);
+          return (
+          <Tap
+            key={it.id}
+            onPress={() => (selecting ? toggle(it.id) : s.go({ name: 'item', id: it.id }))}
+            // A press-and-hold starts picking, with this one already in.
+            onLongPress={selecting ? undefined : () => setPicked(new Set([it.id]))}
+            accessibilityRole={selecting ? 'checkbox' : 'button'}
+            accessibilityState={selecting ? { checked: on } : undefined}
+            accessibilityHint={selecting ? undefined : 'Press and hold to select several'}
+            style={{ width: '47.5%', gap: 8 }}
+          >
+            <View style={{ borderRadius: 6, overflow: 'hidden', borderWidth: 2, borderColor: on ? palette.text : 'transparent' }}>
               <PhotoBox uri={it.image} fallback={it.photo} fit={it.pending ? 'cover' : 'contain'} light style={{ aspectRatio: 1 }} />
               {it.star ? (
                 <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 }}>
                   <T size={11} w={500} color={palette.text}>
                     ★ Really want
                   </T>
+                </View>
+              ) : null}
+              {selecting ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 8,
+                    right: 8,
+                    width: 26,
+                    height: 26,
+                    borderRadius: 13,
+                    borderWidth: 2,
+                    borderColor: on ? palette.text : '#ffffff',
+                    backgroundColor: on ? palette.text : 'rgba(0,0,0,0.18)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {on ? (
+                    <T size={14} w={600} color="#ffffff" style={{ lineHeight: 16 }}>
+                      ✓
+                    </T>
+                  ) : null}
                 </View>
               ) : null}
             </View>
@@ -116,8 +186,53 @@ export function ListDetail({ id }: { id: string }) {
               ) : null}
             </View>
           </Tap>
-        ))}
+          );
+        })}
       </ScrollView>
+
+      {/* While picking, this stands in for the dock — two bars stacked at the
+          bottom would be one too many, and the tabs aren't wanted mid-task. */}
+      {selecting ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 6,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 16,
+            paddingHorizontal: 22,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 12) + 8,
+            backgroundColor: palette.bg,
+            borderTopWidth: 1,
+            borderTopColor: palette.vio33,
+          }}
+        >
+          <LimeButton
+            label={picked.size ? `Move ${picked.size === 1 ? 'it' : picked.size} to…` : 'Move to…'}
+            flex
+            disabled={!picked.size}
+            onPress={() => {
+              s.openSheet({ type: 'move', ids: [...picked] });
+              done();
+            }}
+          />
+          <TextLink
+            label="Remove"
+            color={picked.size ? brand.pink : palette.muted}
+            disabled={!picked.size}
+            onPress={() => {
+              const n = picked.size;
+              picked.forEach((itemId) => s.removeItem(itemId));
+              done();
+              s.showToast(`${n === 1 ? 'Removed' : `${n} removed`} from ${list.name}`);
+            }}
+          />
+        </View>
+      ) : null}
     </Appear>
   );
 }
