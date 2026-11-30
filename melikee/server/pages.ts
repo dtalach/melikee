@@ -28,6 +28,12 @@ export interface Store {
   hdel(key: string, field: string): Promise<void>;
   hget<T>(key: string, field: string): Promise<T | null>;
   hset(key: string, field: string, value: unknown): Promise<void>;
+  /** Several fields at once. */
+  hmset(key: string, fields: Record<string, unknown>): Promise<void>;
+  /** Several fields at once; missing ones come back null. */
+  hmget<T>(key: string, fields: string[]): Promise<Record<string, T | null>>;
+  /** Add one, no expiry. Returns the new count. */
+  counter(key: string): Promise<number>;
   /** Sorted set used as a lexicographic index (all scores 0). */
   zadd(key: string, member: string): Promise<void>;
   zrem(key: string, member: string): Promise<void>;
@@ -65,6 +71,17 @@ class RedisStore implements Store {
   }
   async hset(key: string, field: string, value: unknown) {
     await this.r.hset(key, { [field]: value });
+  }
+  async hmset(key: string, fields: Record<string, unknown>) {
+    if (Object.keys(fields).length) await this.r.hset(key, fields);
+  }
+  async hmget<T>(key: string, fields: string[]) {
+    if (!fields.length) return {};
+    const got = ((await this.r.hmget<Record<string, T>>(key, ...fields)) ?? {}) as Record<string, T | null>;
+    return Object.fromEntries(fields.map((f) => [f, got[f] ?? null]));
+  }
+  async counter(key: string) {
+    return this.r.incr(key);
   }
   async zadd(key: string, member: string) {
     await this.r.zadd(key, { score: 0, member });
@@ -128,6 +145,17 @@ class MemoryStore implements Store {
     const m = this.h.get(key) ?? new Map();
     this.h.set(key, m);
     m.set(field, JSON.parse(JSON.stringify(value)));
+  }
+  async hmset(key: string, fields: Record<string, unknown>) {
+    for (const [f, v] of Object.entries(fields)) await this.hset(key, f, v);
+  }
+  async hmget<T>(key: string, fields: string[]) {
+    return Object.fromEntries(fields.map((f) => [f, (this.h.get(key)?.get(f) as T) ?? null]));
+  }
+  async counter(key: string) {
+    const n = ((this.kv.get(key) as number) ?? 0) + 1;
+    this.kv.set(key, n);
+    return n;
   }
   private z = new Map<string, Set<string>>();
   async zadd(key: string, member: string) {

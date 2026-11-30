@@ -27,6 +27,7 @@ import { FilingTray } from './FilingTray';
 import { Sheets } from './sheets/Sheets';
 import { Toast } from './Toast';
 import { usePublisher } from './usePublisher';
+import { startVault, syncVault } from '@/lib/vault';
 
 const DOCKED: Route['name'][] = ['feed', 'ideas', 'lists', 'list', 'me', 'people', 'friendList', 'settings', 'notifs'];
 
@@ -40,11 +41,16 @@ export function Shell() {
   const insets = useSafeAreaInsets();
   // Keeps your Friends + link lists live at melikee.app.
   usePublisher();
+  // Backs up every list, shiny and setting to the account, so nothing is ever lost.
+  useEffect(() => startVault(), []);
 
   // Friends, requests and what friends share: on open, every minute, and when the app comes back.
   useEffect(() => {
     if (!onboarded || !verified) return;
-    const sync = () => void useApp.getState().syncFriends();
+    const sync = () => {
+      void useApp.getState().syncFriends();
+      void syncVault();
+    };
     sync();
     const every = setInterval(sync, 60_000);
     const sub = AppState.addEventListener('change', (st) => st === 'active' && sync());
