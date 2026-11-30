@@ -1,7 +1,9 @@
 /**
  * The app's one store.
  *
- * Content (lists, shinies, friends, settings) persists on the device. Screen,
+ * Content (lists, shinies, friends, settings) persists on the device, and
+ * lists, shinies, their photos and settings are also kept on the server for
+ * the account (src/lib/vault.ts), so a lost or replaced phone loses nothing. Screen,
  * sheet, toast and the capture ritual are session state and start fresh on
  * every launch. Friends, requests and what friends share come from /api/friends
  * (syncFriends) and are rebuilt on every sync.
@@ -167,7 +169,29 @@ type Content = {
   phone: { last2: string; verifiedAt: number } | null;
   /** Someone under 13 tried to sign up on this device. MeLikee is 13+ (like Snapchat), so it stays blocked. */
   ageBlocked: boolean;
+  /** Backup bookkeeping (src/lib/vault.ts). Kept on the device so changes made offline still go up. */
+  vault: VaultBook;
 };
+
+/**
+ * What the backup knows. `cursor` is the last server revision this device
+ * has (null: hasn't talked to the backup since signing in). `dirty*` are
+ * changes not yet saved, by id, with when they were made.
+ */
+export type VaultBook = {
+  cursor: number | null;
+  dirtyLists: Record<string, number>;
+  dirtyItems: Record<string, number>;
+  dirtySettings: number | null;
+  /** When the backup last confirmed everything was saved. */
+  savedAt: number | null;
+  /** Shinies just brought back from shared pages at sign-in: dropped if the backup has the real ones. */
+  pageRestored?: number[];
+  /** Shinies whose photo is still to come down (a restore with more photos than one answer holds). */
+  photosDue?: string[];
+};
+
+export const freshVault = (): VaultBook => ({ cursor: null, dirtyLists: {}, dirtyItems: {}, dirtySettings: null, savedAt: null });
 
 /** An idea as the Ideas tab shows it. */
 export type IdeaCard = Idea & { image?: string; state?: 'wanted' | 'dismissed' };
@@ -186,6 +210,8 @@ type Session = {
   filing: { itemId: number; key: number } | null;
   /** Whether your shared lists are live at melikee.app. */
   publishState: 'idle' | 'live' | 'taken' | 'off' | 'error' | 'signed_out';
+  /** Whether everything is backed up on the server. */
+  vaultState: 'idle' | 'saving' | 'saved' | 'offline' | 'off';
   /** Home's For you / Friends switch, once picked this session (null = by whether you have friends). */
   homeTab: 'foryou' | 'friends' | null;
   /** Gift inspiration is fetching a batch. */
@@ -313,6 +339,7 @@ function freshContent(): Content {
     publishedHandle: null,
     phone: null,
     ageBlocked: false,
+    vault: freshVault(),
   };
 }
 
@@ -327,6 +354,18 @@ function clearTimers() {
 
 /** Bumped per capture so a slow answer to an abandoned capture is ignored. */
 let captureRun = 0;
+
+let lastItemId = 0;
+/**
+ * A new shiny's id: the time plus a little randomness, so a phone, a second
+ * device and the Chrome extension can all add shinies without two ever
+ * getting the same id. (Ids used to count up from 100 per phone; those stay.)
+ */
+export function newItemId() {
+  const id = Math.max(Date.now() * 100 + Math.floor(Math.random() * 100), lastItemId + 1);
+  lastItemId = id;
+  return id;
+}
 
 /** A long random string for device secrets (not a security boundary beyond "hard to guess"). */
 function secret() {
@@ -347,6 +386,7 @@ export const useApp = create<AppState>()(
       capture: idleCapture,
       filing: null,
       publishState: 'idle',
+      vaultState: 'idle',
       homeTab: null,
       ideasLoading: false,
       ideasError: null,
@@ -571,7 +611,7 @@ export const useApp = create<AppState>()(
       savePending: () => {
         const s = get();
         const input = s.capture.input;
-        const id = s.nextId;
+        const id = newItemId();
         const query = input && 'query' in input ? input.query : undefined;
         const name =
           input?.source === 'link' ? 'Saved link — pick the product' : input?.source === 'voice' || input?.source === 'search' ? `“${query}” — matching…` : 'Your photo — matching…';
@@ -593,7 +633,6 @@ export const useApp = create<AppState>()(
             },
             ...st.items,
           ],
-          nextId: st.nextId + 1,
           firstRun: false,
           capture: { ...idleCapture, mode: st.capture.mode, from: st.capture.from },
         }));
@@ -634,8 +673,8 @@ export const useApp = create<AppState>()(
       },
 
       addItem: (it, opts) => {
-        const id = get().nextId;
-        set((s) => ({ items: [{ ...it, id, createdAt: Date.now() }, ...s.items], nextId: s.nextId + 1 }));
+        const id = newItemId();
+        set((s) => ({ items: [{ ...it, id, createdAt: Date.now() }, ...s.items] }));
         if (opts?.file) startFiling(id);
         return id;
       },
@@ -880,7 +919,8 @@ export const useApp = create<AppState>()(
         })),
       applySignIn: (r) => {
         const s0 = get();
-        const patch: Partial<AppState> = { ownerSecret: r.secret, phone: { last2: r.phoneLast2, verifiedAt: Date.now() } };
+        // A new sign-in starts the backup over: it fetches what the account has.
+        const patch: Partial<AppState> = { ownerSecret: r.secret, phone: { last2: r.phoneLast2, verifiedAt: Date.now() }, vault: freshVault() };
         if (r.kind === 'restored' && r.birth && MONTHS[r.birth.month - 1]) {
           patch.profile = { ...s0.profile, birthday: { month: MONTHS[r.birth.month - 1], day: r.birth.day, year: r.birth.year }, birthdaySet: true };
         }
@@ -892,11 +932,12 @@ export const useApp = create<AppState>()(
         if (shared.length) {
           // Bring back the lists this account had shared: replace any local list with
           // the same id, and give their shinies fresh ids so nothing collides.
-          let nextId = s0.nextId;
+          // This shows something at once; the backup (src/lib/vault.ts) then
+          // replaces it with everything, private lists too, when it has them.
           const ids = new Set(shared.map((l) => l.id));
           const restoredItems: Item[] = shared.flatMap((l) =>
             l.items.map((i) => ({
-              id: nextId++,
+              id: newItemId(),
               list: l.id,
               name: i.name,
               price: i.price,
@@ -919,7 +960,7 @@ export const useApp = create<AppState>()(
           });
           patch.lists = [...s0.lists.filter((l) => !ids.has(l.id)), ...restoredLists];
           patch.items = [...restoredItems, ...s0.items.filter((i) => !ids.has(i.list))];
-          patch.nextId = nextId;
+          patch.vault = { ...freshVault(), pageRestored: restoredItems.map((i) => i.id) };
         }
         set(patch);
       },
@@ -936,8 +977,9 @@ export const useApp = create<AppState>()(
       version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => {
-        const { stack, sheet, toast, capture, filing, publishState, homeTab, ideasLoading, ideasError, dockHidden, ...rest } = s;
+        const { stack, sheet, toast, capture, filing, publishState, vaultState, homeTab, ideasLoading, ideasError, dockHidden, ...rest } = s;
         void dockHidden;
+        void vaultState;
         void homeTab;
         void publishState;
         void ideasLoading;

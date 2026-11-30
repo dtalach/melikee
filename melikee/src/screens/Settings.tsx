@@ -1,7 +1,8 @@
 import { ScrollView, View } from 'react-native';
 
 import { daysUntil, label } from '@/lib/dates';
-import { useApp } from '@/store/useApp';
+import { syncVault } from '@/lib/vault';
+import { useApp, type AppState } from '@/store/useApp';
 import { brand, palette } from '@/theme/tokens';
 import { Gift, Shield } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
@@ -74,6 +75,14 @@ export function Settings() {
         <NavRow onPress={() => s.openSheet({ type: 'notifSettings' })} title="Notifications" sub="friend requests · friends’ birthdays" />
         <NavRow onPress={() => s.openSheet({ type: 'privacy' })} title="Privacy defaults" sub={`new shinies go to ${s.lists.find((l) => l.id === s.lastList)?.name ?? 'My wants'} · ${s.lists.find((l) => l.id === 'w')?.vis === 'me' ? 'only you can see' : 'friends can see'}`} />
         <NavRow onPress={() => s.openSheet({ type: 'handle' })} title="Account" sub={`@${p.handle}${s.phone ? ` · phone ending in ${s.phone.last2}` : ''}`} />
+        <NavRow
+          onPress={() => {
+            void syncVault();
+            s.showToast(s.vaultState === 'off' ? 'Backup isn’t on for this server yet' : 'Backing up now');
+          }}
+          title="Backup"
+          sub={backupLine(s.vaultState, s.vault.savedAt, !!s.phone)}
+        />
 
         {archived.length ? (
           <>
@@ -100,4 +109,15 @@ export function Settings() {
       </ScrollView>
     </Appear>
   );
+}
+
+/** The Backup row's line: is everything safe on the server, and if not, why. */
+function backupLine(state: AppState['vaultState'], savedAt: number | null, signedIn: boolean) {
+  if (!signedIn) return 'verify your phone to back up your lists';
+  if (state === 'off') return 'not switched on for this server yet';
+  if (state === 'offline') return 'waiting for a connection · safe on this phone meanwhile';
+  if (state === 'saving' || !savedAt) return 'backing up…';
+  const mins = Math.round((Date.now() - savedAt) / 60_000);
+  const when = mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : new Date(savedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return `every list and shiny is saved to your account · ${when}`;
 }
