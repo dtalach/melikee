@@ -1,7 +1,8 @@
 /**
  * The Feed (Home → Friends), in the light style: a white page, thin
  * oversized type and plenty of air. Friends with a birthday coming lead the
- * row; the soonest birthday list gets the black countdown card, and in the
+ * row; the soonest birthday list gets the black countdown card (with cake
+ * sprinkles), and in the
  * run-up to Christmas a gift-wrapped one counts down to Dec 25; then friends'
  * latest wants, big photo first; then what's trending.
  */
@@ -13,7 +14,7 @@ import { ago, daysUntil, SOON_DAYS } from '@/lib/dates';
 import { trending } from '@/store/seed';
 import { useApp } from '@/store/useApp';
 import { brand, palette, paper } from '@/theme/tokens';
-import { GiftWrap } from '@/ui/gift';
+import { GiftWrap, Sprinkles } from '@/ui/gift';
 import { Appear, Snowfall } from '@/ui/motion';
 import { LimeFill, PhotoBox, T, Tap } from '@/ui/primitives';
 
@@ -179,7 +180,8 @@ export function Feed() {
             </ScrollView>
 
             {bday?.list ? (
-              <Tap onPress={() => go({ name: 'friendList', id: bday.list!.id })} accessibilityLabel={`${bday.list.name}: ${bday.p.days} days to go, see the list`} style={{ marginHorizontal: 24, backgroundColor: paper.card, borderRadius: 28, paddingTop: 26, paddingHorizontal: 26, paddingBottom: 26, gap: 6 }}>
+              <Tap onPress={() => go({ name: 'friendList', id: bday.list!.id })} accessibilityLabel={`${bday.list.name}: ${bday.p.days} days to go, see the list`} style={{ marginHorizontal: 24, backgroundColor: paper.card, borderRadius: 28, overflow: 'hidden', paddingTop: 26, paddingHorizontal: 26, paddingBottom: 26, gap: 6 }}>
+                <Sprinkles dark />
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View style={{ flex: 1 }}>
                     <Label color={paper.cardMuted}>{`${bday.p.name}’s ${bday.list.isBirthday ? 'birthday' : bday.list.name}`}</Label>

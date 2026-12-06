@@ -3,6 +3,7 @@
  * the knot (the Feed's countdown and the Christmas board). Birthday: cake
  * sprinkles scattered over the Birthday board.
  */
+import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -66,18 +67,31 @@ const DOTS: [number, number, string][] = [
   [74, 100, '#ff3d8b'],
 ];
 
-/** Birthday cake sprinkles scattered over a board cover (the parent clips them). */
-export function Sprinkles() {
+/**
+ * Birthday cake sprinkles scattered over whatever they sit in (the parent
+ * clips them): the Birthday board, or the black birthday card on the Feed
+ * (`dark`: the black sprinkles turn white, and they stay in the open space
+ * to the right of the text). Same-size pieces spread to fit.
+ */
+export function Sprinkles({ dark }: { dark?: boolean }) {
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  // On the Feed card they keep to the open right side, clear of the text.
+  const [x0, x1, y0, y1] = dark ? [0.52, 0.94, 0.18, 0.7] : [0, 1, 0, 1];
+  const sx = (x: number) => (box ? (x0 + (x / 168) * (x1 - x0)) * box.w : x);
+  const sy = (y: number) => (box ? (y0 + (y / 125) * (y1 - y0)) * box.h : y);
+  const ink = (c: string) => (dark && c === '#111111' ? '#ffffff' : c);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
-      <Svg width="100%" height="100%" viewBox="0 0 168 125" preserveAspectRatio="xMidYMid slice">
-        {SPRINKLES.map(([x, y, r, c], i) => (
-          <Rect key={i} x={x - 4.5} y={y - 1.5} width={9} height={3} rx={1.5} fill={c} transform={`rotate(${r} ${x} ${y})`} />
-        ))}
-        {DOTS.map(([x, y, c], i) => (
-          <Circle key={`d${i}`} cx={x} cy={y} r={1.9} fill={c} />
-        ))}
-      </Svg>
+    <View pointerEvents="none" onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+      {box ? (
+        <Svg width={box.w} height={box.h}>
+          {SPRINKLES.map(([x, y, r, c], i) => (
+            <Rect key={i} x={sx(x) - 4.5} y={sy(y) - 1.5} width={9} height={3} rx={1.5} fill={ink(c)} transform={`rotate(${r} ${sx(x)} ${sy(y)})`} />
+          ))}
+          {DOTS.map(([x, y, c], i) => (
+            <Circle key={`d${i}`} cx={sx(x)} cy={sy(y)} r={1.9} fill={ink(c)} />
+          ))}
+        </Svg>
+      ) : null}
     </View>
   );
 }
