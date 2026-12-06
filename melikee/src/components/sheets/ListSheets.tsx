@@ -347,7 +347,7 @@ export function ListSettingsSheet({ listId }: { listId: string }) {
         </Tap>
       </View>
       <T size={11} color={palette.muted} style={{ textAlign: 'center' }}>
-        {isMain ? 'My wants is where new shinies land by default.' : 'Archive keeps it for next year. Delete removes its shinies too.'}
+        {isMain ? 'New shinies go to the list you used last, My wants to start.' : 'Archive keeps it for next year. Delete removes its shinies too.'}
       </T>
     </>
   );
