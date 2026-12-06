@@ -16,9 +16,9 @@ import type { VerifyResponse } from '@/lib/authContract';
 import { ageOn, DAYS, MONTHS, type Month } from '@/lib/dates';
 import { useApp } from '@/store/useApp';
 import { brand, font, palette } from '@/theme/tokens';
-import { Chevron, Sparkle } from '@/ui/icons';
+import { Chevron } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
-import { AccentButton, Field, LimeButton, noOutline, RadialGround, Select, T, Tap } from '@/ui/primitives';
+import { AccentButton, Field, LimeButton, noOutline, SectionLabel, Select, T, Tap, TextLink } from '@/ui/primitives';
 
 type Mode = 'signup' | 'signin' | 'verify';
 type Step = 'welcome' | 'verifyIntro' | 'birthday' | 'phone' | 'code' | 'handle' | 'parent';
@@ -150,31 +150,30 @@ export function Onboarding() {
   // ── layout pieces ──
   const title = (t: string, sub: string) => (
     <>
-      <T size={28} w={800} style={{ letterSpacing: -0.84, lineHeight: 31 }}>
+      <T size={32} w={300} style={{ letterSpacing: -0.9, lineHeight: 38 }}>
         {t}
       </T>
-      <T size={13.5} color={palette.muted} style={{ lineHeight: 20, marginTop: -4 }}>
+      <T size={14} color={palette.muted} style={{ lineHeight: 21, marginTop: -6 }}>
         {sub}
       </T>
     </>
   );
   const nextBtn = (label: string, onPress: () => void = next, disabled = false) => <LimeButton label={label} size={15} pad={15} disabled={disabled || busy} onPress={onPress} />;
   const errorLine = error ? (
-    <T size={12.5} w={600} color={brand.pink} style={{ marginTop: -8 }} accessibilityLiveRegion="polite">
+    <T size={13} color={brand.pink} style={{ marginTop: -8 }} accessibilityLiveRegion="polite">
       {error}
     </T>
   ) : null;
-  const inputBox = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.vio44, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 14 };
+  const inputBox = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, backgroundColor: palette.inset, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 14 };
 
   if (ageBlocked) {
     return (
-      <View style={{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top, paddingHorizontal: 32, justifyContent: 'center', alignItems: 'center', gap: 12 }}>
-        <RadialGround inner={palette.rad1} outer={palette.bg} cy="0%" rx="80%" ry="70%" />
-        <Sparkle size={18} color={palette.limeText} />
-        <T size={26} w={800} style={{ textAlign: 'center', letterSpacing: -0.6 }}>
+      <View style={{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top, paddingHorizontal: 24, justifyContent: 'center', gap: 12 }}>
+        <SectionLabel>MeLikee</SectionLabel>
+        <T size={32} w={300} style={{ letterSpacing: -0.9, lineHeight: 38 }}>
           MeLikee is for 13 and up
         </T>
-        <T size={14} color={palette.soft} style={{ textAlign: 'center', lineHeight: 21, maxWidth: 290 }}>
+        <T size={15} color={palette.soft} style={{ lineHeight: 22, maxWidth: 320 }}>
           We’ll be here when you’re ready. Until then, a grown-up can make a list and share it with you.
         </T>
       </View>
@@ -186,35 +185,30 @@ export function Onboarding() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top }}>
-      <RadialGround inner={palette.rad1} outer={palette.bg} cy="0%" rx="80%" ry="70%" />
       {showBar ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingHorizontal: 20 }}>
-          <Tap onPress={back} disabled={step === 'handle'} accessibilityLabel="Back" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: step === 'handle' ? 0 : 1 }}>
-            <Chevron color={palette.muted} />
-          </Tap>
-          <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: palette.chip, overflow: 'hidden' }}>
-            <View style={{ height: '100%', width: `${Math.round((index / total) * 100)}%`, backgroundColor: brand.lime }} />
+        <View style={{ gap: 10, paddingTop: 8, paddingHorizontal: 24 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Tap onPress={back} disabled={step === 'handle'} accessibilityLabel="Back" style={{ width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center', opacity: step === 'handle' ? 0 : 1 }}>
+              <Chevron color={palette.text} strokeWidth={1.3} />
+            </Tap>
+            <View style={{ flex: 1 }} />
+            <SectionLabel>{`Step ${index} of ${total}`}</SectionLabel>
           </View>
-          <T size={11.5} w={600} color={palette.muted} style={{ width: 32, textAlign: 'right' }}>
-            {index}/{total}
-          </T>
+          <View style={{ height: 2, backgroundColor: palette.deep }}>
+            <View style={{ height: '100%', width: `${Math.round((index / total) * 100)}%`, backgroundColor: palette.text }} />
+          </View>
         </View>
       ) : null}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, gap: 16, paddingTop: 28, paddingHorizontal: 24, paddingBottom: 40 + insets.bottom }}>
         <Appear key={step + mode} style={{ flex: 1, gap: 16 }}>
           {step === 'welcome' ? (
             <>
-              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Sparkle size={14} color={palette.limeText} />
-                  <T size={15} w={800} color={palette.limeText}>
-                    MeLikee
-                  </T>
-                </View>
-                <T size={40} w={800} style={{ letterSpacing: -1.6, lineHeight: 42 }}>
-                  Ooh. Shiny.
+              <View style={{ flex: 1, justifyContent: 'flex-end', gap: 14, paddingBottom: 40 }}>
+                <SectionLabel>MeLikee</SectionLabel>
+                <T size={56} w={200} style={{ letterSpacing: -2.4, lineHeight: 60 }}>
+                  {'Ooh.\nShiny.'}
                 </T>
-                <T size={15} color={palette.soft} style={{ maxWidth: 270, lineHeight: 22.5, textAlign: 'center' }}>
+                <T size={16} color={palette.soft} style={{ maxWidth: 300, lineHeight: 24 }}>
                   Snap what you want. Friends see it. Family calls dibs. No more guessing gifts.
                 </T>
               </View>
@@ -222,17 +216,16 @@ export function Onboarding() {
                 setMode('signup');
                 go('birthday');
               })}
-              <Tap
+              <TextLink
+                label="I already have an account"
+                color={palette.soft}
+                size={14}
+                style={{ alignSelf: 'center' }}
                 onPress={() => {
                   setMode('signin');
                   go('phone');
                 }}
-                style={{ alignItems: 'center', padding: 12 }}
-              >
-                <T size={13.5} w={700} color={palette.soft}>
-                  I already have an account
-                </T>
-              </Tap>
+              />
             </>
           ) : null}
 
@@ -262,7 +255,7 @@ export function Onboarding() {
             <>
               {title(mode === 'signin' ? 'Welcome back' : 'What’s your number?', mode === 'signin' ? 'Enter the number you signed up with and we’ll text you a code.' : 'We’ll text you a code to sign in. Your number stays private — friends find you by your handle.')}
               <View style={inputBox}>
-                <T size={15} w={600} color={palette.muted}>
+                <T size={15} color={palette.muted}>
                   +1
                 </T>
                 <TextInput
@@ -280,7 +273,7 @@ export function Onboarding() {
                 />
               </View>
               {errorLine}
-              <T size={11.5} color={palette.muted} style={{ lineHeight: 17 }}>
+              <T size={12} color={palette.muted} style={{ lineHeight: 18 }}>
                 US and Canadian mobile numbers for now. Message and data rates may apply.
               </T>
               <View style={{ flex: 1 }} />
@@ -307,14 +300,12 @@ export function Onboarding() {
                 maxLength={MAX_CODE}
                 autoFocus
                 accessibilityLabel="Code"
-                style={{ backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.vio44, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 14, fontSize: 26, letterSpacing: 10, textAlign: 'center', fontFamily: font[700], color: palette.text , ...noOutline }}
+                style={{ backgroundColor: palette.inset, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 14, fontSize: 30, letterSpacing: 12, textAlign: 'center', fontFamily: font[300], color: palette.text, ...noOutline }}
               />
               {errorLine}
               {noAccount ? (
-                <View style={{ backgroundColor: palette.inset, borderRadius: 10, padding: 14, gap: 10 }}>
-                  <T size={13} w={700}>
-                    No account for {phone} yet.
-                  </T>
+                <View style={{ borderTopWidth: 1, borderTopColor: palette.vio33, paddingTop: 12, gap: 4, alignItems: 'flex-start' }}>
+                  <T size={14}>No account for {phone} yet.</T>
                   <AccentButton
                     label="Sign up instead"
                     size={13}
@@ -328,16 +319,14 @@ export function Onboarding() {
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Tap onPress={() => go('phone')} style={{ paddingVertical: 8 }}>
-                  <T size={13} w={700} color={palette.soft}>
-                    Wrong number?
+                <TextLink label="Wrong number?" color={palette.soft} onPress={() => go('phone')} />
+                {now < resendAt ? (
+                  <T size={13} color={palette.muted} style={{ alignSelf: 'center' }}>
+                    Resend in {Math.ceil((resendAt - now) / 1000)}s
                   </T>
-                </Tap>
-                <Tap onPress={text} disabled={now < resendAt || busy} style={{ paddingVertical: 8 }}>
-                  <T size={13} w={700} color={now < resendAt ? palette.muted : palette.vio}>
-                    {now < resendAt ? `Resend in ${Math.ceil((resendAt - now) / 1000)}s` : 'Send a new code'}
-                  </T>
-                </Tap>
+                ) : (
+                  <TextLink label="Send a new code" onPress={text} disabled={busy} />
+                )}
               </View>
               <View style={{ flex: 1 }} />
               {nextBtn(busy ? 'Checking…' : 'Continue', () => void check(code), code.length < MIN_CODE)}
@@ -354,10 +343,10 @@ export function Onboarding() {
                 autoCapitalize="words"
                 maxLength={40}
                 accessibilityLabel="First name"
-                style={{ fontSize: 15, fontFamily: font[600], paddingVertical: 13, paddingHorizontal: 14, borderRadius: 10 }}
+                style={{ fontSize: 15, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 10 }}
               />
               <View style={inputBox}>
-                <T size={15} w={600} color={palette.muted}>
+                <T size={15} color={palette.muted}>
                   @
                 </T>
                 <TextInput
@@ -369,7 +358,7 @@ export function Onboarding() {
                   style={{ flex: 1, fontSize: 15, fontFamily: font[500], color: palette.text, padding: 0, outlineWidth: 0, ...noOutline }}
                 />
               </View>
-              <T size={12.5} w={600} color={hOk ? palette.limeText : hStatus === 'checking' ? palette.muted : brand.pink} style={{ marginTop: -8 }}>
+              <T size={13} color={hOk || hStatus === 'checking' ? palette.muted : brand.pink} style={{ marginTop: -8 }}>
                 {handleNote(h, hStatus)}
               </T>
               <View style={{ flex: 1 }} />
@@ -380,21 +369,15 @@ export function Onboarding() {
           {step === 'parent' ? (
             <>
               {title('Add a parent?', 'Optional. Some families like it — you can always add one later in Settings.')}
-              <Field value={parent} onChangeText={setParent} placeholder="Parent's phone or email" autoCapitalize="none" keyboardType="email-address" style={{ fontSize: 15, fontFamily: font[600], paddingVertical: 13, paddingHorizontal: 14, borderRadius: 10 }} />
-              <View style={{ backgroundColor: palette.inset, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14 }}>
-                <T size={12} color={palette.soft} style={{ lineHeight: 18.5 }}>
+              <Field value={parent} onChangeText={setParent} placeholder="Parent's phone or email" autoCapitalize="none" keyboardType="email-address" style={{ fontSize: 15, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 10 }} />
+              <View style={{ borderTopWidth: 1, borderTopColor: palette.vio33, paddingTop: 12 }}>
+                <T size={13} color={palette.muted} style={{ lineHeight: 20 }}>
                   They’ll see your shared lists and friends. Never your private lists, and never who called dibs.
                 </T>
               </View>
               <View style={{ flex: 1 }} />
               {nextBtn(parent.trim() ? 'Send request' : 'Start', () => done())}
-              <Tap onPress={() => done('')}
-                style={{ alignItems: 'center', padding: 12 }}
-              >
-                <T size={13.5} w={700} color={palette.soft}>
-                  Skip for now
-                </T>
-              </Tap>
+              <TextLink label="Skip for now" color={palette.soft} size={14} style={{ alignSelf: 'center' }} onPress={() => done('')} />
             </>
           ) : null}
 
