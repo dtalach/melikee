@@ -571,10 +571,7 @@ export const useApp = create<AppState>()(
           });
           if (pend) pend.itemId = id;
           set((st) => ({ firstRun: false, capture: { ...st.capture, phase: 'fly', match: m } }));
-          later(() => {
-            set((st) => ({ capture: { ...idleCapture, mode: st.capture.mode, from: st.capture.from } }));
-            startFiling(id);
-          }, 480);
+          later(() => showSaved(id), 480);
           return;
         }
         const how: Record<string, string> = {
@@ -603,10 +600,7 @@ export const useApp = create<AppState>()(
           alert: true,
         });
         set((st) => ({ firstRun: false, capture: { ...st.capture, phase: 'fly', match: m } }));
-        later(() => {
-          set((st) => ({ capture: { ...idleCapture, mode: st.capture.mode, from: st.capture.from } }));
-          startFiling(id);
-        }, 480);
+        later(() => showSaved(id), 480);
       },
       savePending: () => {
         const s = get();
@@ -634,8 +628,8 @@ export const useApp = create<AppState>()(
             ...st.items,
           ],
           firstRun: false,
-          capture: { ...idleCapture, mode: st.capture.mode, from: st.capture.from },
         }));
+        showSaved(id);
         // Keep matching in the background, more thoroughly than a live capture can
         // afford; if it lands, ask "We think we found it".
         void rematch(id, input);
@@ -1386,6 +1380,26 @@ export async function backfillImages() {
     // Let each lookup finish before the next; they're slow and not urgent.
     while (imageLookups.size) await new Promise((r) => setTimeout(r, 500));
   }
+}
+
+/**
+ * After a save from the camera: close it and open the list the shiny went
+ * into, so you see it land there (first, marked "Just added"), with the
+ * receipt and Undo on top.
+ */
+function showSaved(itemId: number) {
+  const s = useApp.getState();
+  const item = s.items.find((i) => i.id === itemId);
+  const below = s.stack.filter((r) => r.name !== 'camera');
+  const top = below[below.length - 1];
+  const target: Route | null = item ? { name: 'list', id: item.list } : null;
+  const onIt = top && target && top.name === 'list' && top.id === target.id;
+  useApp.setState({
+    capture: { ...idleCapture, mode: s.capture.mode },
+    stack: target && !onIt ? [...below, target] : below.length ? below : [s.capture.from ?? { name: 'feed' }],
+    sheet: null,
+  });
+  startFiling(itemId);
 }
 
 function startFiling(itemId: number) {
