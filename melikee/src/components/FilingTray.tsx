@@ -1,6 +1,6 @@
 /**
- * After an add: "In My wants ✓" with Undo and View, and
- * a bar that drains over six seconds. The add already happened — this is just
+ * After an add: "In <list> ✓" with Undo and View, and a bar that drains
+ * over six seconds. A camera save shows it on that list's page. The add already happened — this is just
  * the receipt.
  */
 import { View } from 'react-native';

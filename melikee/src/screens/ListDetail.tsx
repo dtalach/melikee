@@ -67,11 +67,14 @@ export function ListDetail({ id }: { id: string }) {
     setDockHidden(selecting);
     return () => setDockHidden(false);
   }, [selecting, setDockHidden]);
-  const items = sortItems(
+  // Just saved from the camera: it leads the list, marked, while its receipt shows.
+  const justAdded = s.filing?.itemId;
+  const sorted = sortItems(
     s.items.filter((i) => i.list === list.id),
     by,
     (i: Item) => i.createdAt,
   );
+  const items = justAdded == null ? sorted : [...sorted.filter((i) => i.id === justAdded), ...sorted.filter((i) => i.id !== justAdded)];
 
   return (
     <Appear style={{ flex: 1 }}>
@@ -139,9 +142,15 @@ export function ListDetail({ id }: { id: string }) {
             accessibilityHint={selecting ? undefined : 'Press and hold to select several'}
             style={{ width: '47.5%', gap: 8 }}
           >
-            <View style={{ borderRadius: 6, overflow: 'hidden', borderWidth: 2, borderColor: on ? palette.text : 'transparent' }}>
+            <View style={{ borderRadius: 6, overflow: 'hidden', borderWidth: 2, borderColor: on || it.id === justAdded ? palette.text : 'transparent' }}>
               <PhotoBox uri={it.image} fallback={it.photo} fit={it.pending ? 'cover' : 'contain'} light style={{ aspectRatio: 1 }} />
-              {it.star ? (
+              {it.id === justAdded ? (
+                <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: palette.text, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 }}>
+                  <T size={11} w={500} color={palette.bg}>
+                    Just added ✓
+                  </T>
+                </View>
+              ) : it.star ? (
                 <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 }}>
                   <T size={11} w={500} color={palette.text}>
                     ★ Really want
