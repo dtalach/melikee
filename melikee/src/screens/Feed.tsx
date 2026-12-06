@@ -236,9 +236,9 @@ export function Feed() {
                           {f.price} · {f.store}
                         </T>
                       </View>
-                      <Tap onPress={() => wantToo(f.id)} disabled={f.wanted} accessibilityLabel={f.wanted ? `${f.name} is in My wants` : `Want ${f.name} too`} style={{ paddingVertical: 6 }}>
+                      <Tap onPress={() => wantToo(f.id)} disabled={f.wanted} accessibilityLabel={f.wanted ? `${f.name} is saved` : `Want ${f.name} too`} style={{ paddingVertical: 6 }}>
                         <T size={16} w={500} color={f.wanted ? paper.muted : paper.text} style={{ textDecorationLine: f.wanted ? 'none' : 'underline' }}>
-                          {f.wanted ? 'In My wants ✓' : 'Want it too'}
+                          {f.wanted ? 'Saved ✓' : 'Want it too'}
                         </T>
                       </Tap>
                     </View>
@@ -293,7 +293,7 @@ function BellLine() {
 
 export function WantButton({ wanted, onPress, big }: { wanted: boolean; onPress: () => void; big?: boolean }) {
   const pad = big ? { paddingVertical: 12, alignItems: 'center' as const } : { paddingVertical: 8, paddingHorizontal: 16 };
-  const label = wanted ? 'In My wants ✓' : 'Want it too';
+  const label = wanted ? 'Saved ✓' : 'Want it too';
   return (
     <Tap onPress={onPress} disabled={wanted} style={big ? { flex: 1 } : { marginLeft: 'auto' }}>
       {wanted ? (

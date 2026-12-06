@@ -2,7 +2,8 @@
  * The bottom dock: Home · Lists · shutter · Friends · Me. Home holds both
  * For you (gift ideas) and Friends (the Feed).
  *
- * Tapping the shutter opens the full-screen camera. Holding it (450ms) opens
+ * Tapping the shutter opens the full-screen camera; new shinies go to the
+ * list used last, or to the list on screen. Holding it (450ms) opens
  * the camera straight into Say mode; letting go captures.
  */
 import * as Haptics from 'expo-haptics';
@@ -24,6 +25,8 @@ export function Dock({ route }: { route: Route; light?: boolean }) {
   const openCamera = useApp((s) => s.openCamera);
   const firstRun = useApp((s) => s.firstRun);
   const friendsBadge = useApp((s) => s.requests.length > 0);
+  // On a list's page the + adds to that list (and it becomes the list used last).
+  const here = route.name === 'list' ? route.id : undefined;
   const held = useRef(false);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -44,7 +47,7 @@ export function Dock({ route }: { route: Route; light?: boolean }) {
       if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
       // The dock goes away with the camera, so its press can't carry on into
       // dictation: holding opens the camera ready in Say mode instead.
-      openCamera({ mode: 'say' });
+      openCamera({ mode: 'say', dest: here });
     }, 450);
   };
   const onPressOut = () => {
@@ -56,7 +59,7 @@ export function Dock({ route }: { route: Route; light?: boolean }) {
       return;
     }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-    openCamera();
+    openCamera({ dest: here });
   };
 
   const item = (n: 'feed' | 'ideas' | 'lists' | 'people' | 'me', label: string, icon: React.ReactNode, badge?: boolean) => (

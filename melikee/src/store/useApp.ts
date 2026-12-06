@@ -282,7 +282,7 @@ type Actions = {
   /** Fetch ideas: a fresh batch, or `more` added to the end. */
   loadIdeas: (more?: boolean) => Promise<void>;
   setIdeaBudget: (b: Budget) => void;
-  /** Save an idea to My wants (stores and price are found in the background). */
+  /** Save an idea to the list used last (stores and price are found in the background). */
   wantIdea: (id: string) => void;
   dismissIdea: (id: string) => void;
 
@@ -683,7 +683,8 @@ export const useApp = create<AppState>()(
       setDockHidden: (dockHidden) => set({ dockHidden }),
       moveItems: (ids, to) => {
         const want = new Set(ids);
-        set((s) => ({ items: s.items.map((i) => (want.has(i.id) ? { ...i, list: to } : i)) }));
+        // Moving shinies into a list counts as using it: the next add goes there too.
+        set((s) => ({ items: s.items.map((i) => (want.has(i.id) ? { ...i, list: to } : i)), lastList: to }));
       },
 
       createList: ({ name, vis, accent, date }) => {
@@ -786,7 +787,7 @@ export const useApp = create<AppState>()(
         const who = s.friends.find((p) => p.id === f.friendId)?.name ?? 'a friend';
         set((st) => ({ feed: st.feed.map((x) => (x.id === id ? { ...x, wanted: true } : x)), feedLocal: { ...st.feedLocal, [id]: { ...st.feedLocal[id], wanted: true } }, sheet: null }));
         get().addItem(
-          { list: 'w', name: f.name, price: f.price, store: f.store, url: f.url, image: f.image, upc: '—', added: `from ${who}'s wants · ${shortDate(Date.now())}`, alert: true },
+          { list: addTarget(s), name: f.name, price: f.price, store: f.store, url: f.url, image: f.image, upc: '—', added: `from ${who}'s wants · ${shortDate(Date.now())}`, alert: true },
           { file: true },
         );
       },
@@ -841,8 +842,9 @@ export const useApp = create<AppState>()(
         const s = get();
         const card = s.ideas.cards.find((c) => c.id === id);
         if (!card || card.state) return;
+        const to = addTarget(s);
         const itemId = s.addItem({
-          list: 'w',
+          list: to,
           name: card.name,
           price: '—',
           store: 'finding stores…',
@@ -857,7 +859,7 @@ export const useApp = create<AppState>()(
           ideas: { ...st.ideas, cards: st.ideas.cards.map((c) => (c.id === id ? { ...c, state: 'wanted' } : c)) },
           ideaFeedback: { ...st.ideaFeedback, liked: [card.name, ...st.ideaFeedback.liked.filter((n) => n !== card.name)].slice(0, 40) },
         }));
-        get().showToast('In My wants — finding the best price');
+        get().showToast(`In ${listById(get(), to).name} — finding the best price`);
         void find({ source: 'search', query: card.query })
           .then((found) => {
             const best = found[0];
@@ -1398,6 +1400,16 @@ export const visibleLists = (s: AppState) => s.lists.filter((l) => !l.archived);
 
 export function listById(s: AppState, id: string): WishList {
   return s.lists.find((l) => l.id === id) ?? s.lists[0];
+}
+
+/**
+ * Where a new shiny goes: the list used last (picked on the found sheet, added
+ * to from a list, or moved into), falling back to My wants if that list is
+ * gone or archived.
+ */
+export function addTarget(s: Pick<AppState, 'lists' | 'lastList'>): string {
+  const l = s.lists.find((x) => x.id === s.lastList);
+  return l && !l.archived ? l.id : 'w';
 }
 
 /** Countdown for a list: the birthday list follows the profile birthday. */

@@ -3,7 +3,7 @@
  * each a specific product with a short reason it fits them, built from their
  * lists, sizes, age band, upcoming occasions, searches and reactions to
  * earlier ideas (see src/lib/ideas.ts and server/ideas.ts). "Want it" saves
- * to My wants; "Not for me" teaches the next batch.
+ * to the list used last; "Not for me" teaches the next batch.
  */
 import { useEffect } from 'react';
 import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -126,9 +126,9 @@ function IdeaTile({ c }: { c: IdeaCard }) {
           · {c.why}
         </T>
       </View>
-      <Tap onPress={() => want(c.id)} disabled={wanted} accessibilityLabel={wanted ? `${c.name} is in My wants` : `Want ${c.name}`} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
+      <Tap onPress={() => want(c.id)} disabled={wanted} accessibilityLabel={wanted ? `${c.name} is saved` : `Want ${c.name}`} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
         <T size={13} w={500} color={wanted ? palette.muted : palette.text} style={wanted ? undefined : { textDecorationLine: 'underline' }}>
-          {wanted ? 'In My wants ✓' : 'Want it'}
+          {wanted ? 'Saved ✓' : 'Want it'}
         </T>
       </Tap>
     </View>
