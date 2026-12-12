@@ -33,7 +33,9 @@ function region() {
 
 export function buildSignals(s: { profile: Profile; lists: WishList[]; items: Item[]; recentQueries: string[]; ideaFeedback: IdeaFeedback }, budget: Budget, seen: string[]): TasteSignals {
   const listName = (id: string) => s.lists.find((l) => l.id === id)?.name;
-  const live = s.lists.filter((l) => !l.archived);
+  // Your own taste only: gift ideas for other people don't shape your ideas.
+  const live = s.lists.filter((l) => !l.archived && !l.forPerson);
+  const forOthers = new Set(s.lists.filter((l) => l.forPerson).map((l) => l.id));
   const occasions: TasteSignals['occasions'] = [];
   if (s.profile.birthdaySet !== false) occasions.push({ name: 'their birthday', days: daysUntil(s.profile.birthday) });
   for (const l of live) if (l.date && !l.isBirthday) occasions.push({ name: l.name, days: daysUntil(l.date) });
@@ -45,7 +47,7 @@ export function buildSignals(s: { profile: Profile; lists: WishList[]; items: It
     sizes: sizeParts(s.profile.sizes),
     budget,
     wants: [...s.items]
-      .filter((i) => !i.pending || i.query)
+      .filter((i) => (!i.pending || i.query) && !forOthers.has(i.list))
       .sort((a, b) => Number(!!b.star) - Number(!!a.star) || (b.createdAt ?? 0) - (a.createdAt ?? 0))
       .slice(0, 30)
       .map((i) => ({ name: i.pending ? (i.query ?? i.name) : i.name, store: i.pending ? undefined : i.store, price: i.price !== '—' ? i.price : undefined, list: listName(i.list), star: i.star || undefined })),

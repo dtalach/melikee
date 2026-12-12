@@ -23,6 +23,12 @@ export type WishList = {
   linkExpiry: LinkExpiry;
   /** When the current link was issued: "30 days" and "till the date" count from here. */
   linkSince?: number;
+  /**
+   * Gift ideas for someone else ("For Mom"): always private, never published
+   * or shared, and never the default list for a new want. `friendId` links it
+   * to a MeLikee friend (their birthday, sizes and wishlist).
+   */
+  forPerson?: { name: string; friendId?: string };
 };
 
 export type MatchSource = 'barcode' | 'link' | 'catalog' | 'search' | 'photo' | 'voice' | 'screenshot';
@@ -209,6 +215,8 @@ export type Sheet =
   | { type: 'feedItem'; id: string }
   | { type: 'confirm'; action: 'remove' | 'block'; friendId: string }
   | { type: 'newList' }
+  /** A private "gift ideas for…" list: a friend, or anyone by name. */
+  | { type: 'newFor' }
   | { type: 'listSettings'; listId: string }
   | { type: 'vis'; listId: string }
   /** Move one shiny or several to another list. */

@@ -16,6 +16,11 @@ import { coverShots, MiniBoard } from './shared';
 export function FriendListScreen({ id }: { id: string }) {
   const list = useApp((s) => s.friendLists.find((l) => l.id === id));
   const friend = useApp((s) => s.friends.find((f) => f.id === list?.friendId));
+  const saveIdeaFor = useApp((s) => s.saveIdeaFor);
+  // What I've already saved to my private ideas for this friend (by name).
+  const ideasFor = useApp((s) => s.lists.find((l) => !!friend && l.forPerson?.friendId === friend.id && !l.archived)?.id);
+  const items0 = useApp((s) => s.items);
+  const savedIdeas = new Set(ideasFor ? items0.filter((i) => i.list === ideasFor).map((i) => i.name) : []);
   const dibs = useApp((s) => s.friendDibs);
   const allLists = useApp((s) => s.friendLists);
   const toggle = useApp((s) => s.toggleFriendDibs);
@@ -143,6 +148,18 @@ export function FriendListScreen({ id }: { id: string }) {
                   <Tap onPress={() => (a.url ? void Linking.openURL(a.url).catch(() => undefined) : showToast(`Find it at ${a.store}`))} style={{ alignItems: 'center', minHeight: 40, justifyContent: 'center' }}>
                     <T size={13} w={500} color={palette.text} style={{ textDecorationLine: 'underline' }}>
                       Buy at {a.store} →
+                    </T>
+                  </Tap>
+                ) : null}
+                {/* Still deciding: keep it in my private ideas for them. No dibs, and they never see it. */}
+                {friend && !choosing ? (
+                  <Tap
+                    onPress={() => saveIdeaFor(friend.id, { name: a.name, price: a.price, store: a.store, url: a.url, image: a.image })}
+                    accessibilityLabel={`Save ${a.name} to my ideas for ${friend.name}`}
+                    style={{ alignItems: 'center', minHeight: 36, justifyContent: 'center' }}
+                  >
+                    <T size={13} color={palette.muted} style={{ textDecorationLine: 'underline' }}>
+                      {savedIdeas.has(a.name) ? 'In my ideas ✓' : 'Save to my ideas'}
                     </T>
                   </Tap>
                 ) : null}

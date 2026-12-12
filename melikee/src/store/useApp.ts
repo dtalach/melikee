@@ -63,6 +63,8 @@ const NOTES: Record<CaptureInput['source'], string> = {
 };
 
 export type Capture = {
+  /** A one-off destination for this add (a "For" list): unlike lastList, it isn't remembered. */
+  dest?: string;
   /** Adding a link from outside (the Chrome extension): the found sheet without the camera behind it. */
   noLens?: boolean;
   phase: CapturePhase;
@@ -226,6 +228,9 @@ type Actions = {
   go: (r: Route) => void;
   tab: (name: 'feed' | 'ideas' | 'lists' | 'people' | 'me') => void;
   setHomeTab: (t: 'foryou' | 'friends') => void;
+  /** Lists: your own lists, or gift ideas for others. */
+  listsSide: 'mine' | 'others';
+  setListsSide: (side: 'mine' | 'others') => void;
   back: () => void;
   replace: (r: Route) => void;
   openSheet: (s: Sheet) => void;
@@ -264,6 +269,10 @@ type Actions = {
 
   // lists
   createList: (l: { name: string; vis: Vis; accent: string; date?: MonthDay }) => string;
+  /** A private "gift ideas for…" list, for a friend (by id) or anyone by name. Reuses the friend's list if there is one. */
+  createForList: (p: { name: string; friendId?: string }) => string;
+  /** Copy one of a friend's wants into my private ideas for them (no dibs). */
+  saveIdeaFor: (friendId: string, item: { name: string; price: string; store: string; url?: string; image?: string; size?: string }) => void;
   updateList: (id: string, patch: Partial<WishList>) => void;
   setVis: (id: string, vis: Vis) => void;
   archiveList: (id: string) => void;
@@ -393,6 +402,7 @@ export const useApp = create<AppState>()(
       publishState: 'idle',
       vaultState: 'idle',
       homeTab: null,
+      listsSide: 'mine',
       ideasLoading: false,
       ideasError: null,
 
@@ -401,6 +411,7 @@ export const useApp = create<AppState>()(
       // 'ideas' is Home on For you (kept so older links and notifications still land).
       tab: (name) => set(name === 'ideas' ? { stack: [{ name: 'feed' }], homeTab: 'foryou', sheet: null } : { stack: [{ name }], sheet: null }),
       setHomeTab: (homeTab) => set({ homeTab }),
+      setListsSide: (listsSide) => set({ listsSide }),
       back: () =>
         set((s) => ({ stack: s.stack.length > 1 ? s.stack.slice(0, -1) : [{ name: 'feed' }], sheet: null })),
       openSheet: (sheet) => set({ sheet }),
@@ -413,8 +424,9 @@ export const useApp = create<AppState>()(
         const top = s.stack[s.stack.length - 1];
         const from = top.name === 'camera' ? s.capture.from : top;
         set({
-          capture: { ...idleCapture, mode: opts?.mode ?? s.capture.mode, from, noLens: opts?.noLens },
-          lastList: opts?.dest ?? s.lastList,
+          // A "For" list takes this add only; your own lists become the one used last.
+          capture: { ...idleCapture, mode: opts?.mode ?? s.capture.mode, from, noLens: opts?.noLens, dest: opts?.dest && isForList(s, opts.dest) ? opts.dest : undefined },
+          lastList: opts?.dest && !isForList(s, opts.dest) ? opts.dest : s.lastList,
           stack: top.name === 'camera' ? s.stack : [...s.stack, { name: 'camera' }],
           sheet: null,
         });
@@ -565,7 +577,7 @@ export const useApp = create<AppState>()(
           // Saved before the search finished: file it now as "finding stores…"; the search result fills it in.
           const pend = early.get(captureRun);
           const id = get().addItem({
-            list: s.lastList,
+            list: s.capture.dest ?? s.lastList,
             name: m.name,
             price: '—',
             store: 'finding stores…',
@@ -593,7 +605,7 @@ export const useApp = create<AppState>()(
           screenshot: 'from a screenshot',
         };
         const id = get().addItem({
-          list: s.lastList,
+          list: s.capture.dest ?? s.lastList,
           name: m.name,
           price: m.price,
           store: m.store,
@@ -622,7 +634,7 @@ export const useApp = create<AppState>()(
           items: [
             {
               id,
-              list: st.lastList,
+              list: st.capture.dest ?? st.lastList,
               name,
               price: '—',
               store: 'saved for later',
@@ -687,9 +699,29 @@ export const useApp = create<AppState>()(
       moveItems: (ids, to) => {
         const want = new Set(ids);
         // Moving shinies into a list counts as using it: the next add goes there too.
-        set((s) => ({ items: s.items.map((i) => (want.has(i.id) ? { ...i, list: to } : i)), lastList: to }));
+        set((s) => ({ items: s.items.map((i) => (want.has(i.id) ? { ...i, list: to } : i)), lastList: isForList(s, to) ? s.lastList : to }));
       },
 
+      createForList: ({ name, friendId }) => {
+        const s = get();
+        const have = friendId ? s.lists.find((l) => l.forPerson?.friendId === friendId && !l.archived) : undefined;
+        if (have) return have.id;
+        const id = `f${Date.now().toString(36)}`;
+        const clean = name.trim().slice(0, 40) || 'Someone';
+        set((st) => ({ lists: [...st.lists, { id, name: clean, vis: 'me', accent: '#111111', linkToken: token(), linkExpiry: 'always', forPerson: { name: clean, friendId } }] }));
+        return id;
+      },
+      saveIdeaFor: (friendId, it) => {
+        const s = get();
+        const f = s.friends.find((x) => x.id === friendId);
+        const to = get().createForList({ name: f?.name ?? 'Friend', friendId });
+        if (get().items.some((i) => i.list === to && i.name === it.name)) {
+          get().showToast(`Already in your ideas for ${f?.name ?? 'them'}`);
+          return;
+        }
+        get().addItem({ list: to, name: it.name, price: it.price, store: it.store, url: it.url, image: it.image, size: it.size, upc: '—', added: `from ${f?.name ?? 'their'}’s list · ${shortDate(Date.now())}`, alert: false });
+        get().showToast(`Saved to your ideas for ${f?.name ?? 'them'} — they won’t see it`);
+      },
       createList: ({ name, vis, accent, date }) => {
         const id = `l${Date.now().toString(36)}`;
         set((s) => ({ lists: [...s.lists, { id, name, vis, accent, date, linkToken: token(), linkSince: Date.now(), linkExpiry: date ? 'date' : 'always' }] }));
@@ -697,10 +729,15 @@ export const useApp = create<AppState>()(
       },
       updateList: (id, patch) => set((s) => ({ lists: s.lists.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
       setVis: (id, vis) =>
-        set((s) => ({
-          // Leaving Friends + link kills the link at once (spec).
-          lists: s.lists.map((l) => (l.id === id ? { ...l, vis, ...(l.vis === 'invite' && vis !== 'invite' ? { linkToken: token(), linkSince: Date.now() } : {}) } : l)),
-        })),
+        set((s) =>
+          // Ideas for someone else stay private, whatever asks.
+          isForList(s, id)
+            ? {}
+            : {
+                // Leaving Friends + link kills the link at once (spec).
+                lists: s.lists.map((l) => (l.id === id ? { ...l, vis, ...(l.vis === 'invite' && vis !== 'invite' ? { linkToken: token(), linkSince: Date.now() } : {}) } : l)),
+              },
+        ),
       archiveList: (id) => set((s) => ({ lists: s.lists.map((l) => (l.id === id ? { ...l, archived: true } : l)) })),
       deleteList: (id) =>
         set((s) => ({
@@ -982,7 +1019,8 @@ export const useApp = create<AppState>()(
       version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => {
-        const { stack, sheet, toast, capture, filing, publishState, vaultState, homeTab, ideasLoading, ideasError, dockHidden, ...rest } = s;
+        const { stack, sheet, toast, capture, filing, publishState, vaultState, homeTab, listsSide, ideasLoading, ideasError, dockHidden, ...rest } = s;
+        void listsSide;
         void dockHidden;
         void vaultState;
         void homeTab;
@@ -1419,7 +1457,11 @@ function startFiling(itemId: number) {
 
 // ——— selectors ———
 
-export const visibleLists = (s: AppState) => s.lists.filter((l) => !l.archived);
+/** Your own lists (not archived). Gift ideas for others are separate: forLists. */
+export const visibleLists = (s: AppState) => s.lists.filter((l) => !l.archived && !l.forPerson);
+/** Private gift-idea lists for other people ("For Mom"). */
+export const forLists = (s: AppState) => s.lists.filter((l) => !l.archived && !!l.forPerson);
+export const isForList = (s: Pick<AppState, 'lists'>, id: string) => !!s.lists.find((l) => l.id === id)?.forPerson;
 
 export function listById(s: AppState, id: string): WishList {
   return s.lists.find((l) => l.id === id) ?? s.lists[0];
@@ -1432,7 +1474,7 @@ export function listById(s: AppState, id: string): WishList {
  */
 export function addTarget(s: Pick<AppState, 'lists' | 'lastList'>): string {
   const l = s.lists.find((x) => x.id === s.lastList);
-  return l && !l.archived ? l.id : 'w';
+  return l && !l.archived && !l.forPerson ? l.id : 'w';
 }
 
 /** Countdown for a list: the birthday list follows the profile birthday. */

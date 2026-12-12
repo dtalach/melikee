@@ -10,7 +10,7 @@ import { WantButton } from '@/screens/Feed';
 import { useApp } from '@/store/useApp';
 import { brand, font, palette } from '@/theme/tokens';
 import { Search } from '@/ui/icons';
-import { AccentButton, Avatar, ChipButton, PhotoBox, SectionLabel, SheetTitle, T, Tap, noOutline } from '@/ui/primitives';
+import { AccentButton, Avatar, ChipButton, PhotoBox, SectionLabel, SheetTitle, T, Tap, noOutline, TextLink } from '@/ui/primitives';
 
 export function InviteSheet() {
   const s = useApp((st) => st);
@@ -151,6 +151,8 @@ export function InviteSheet() {
 export function FeedItemSheet({ id }: { id: string }) {
   const f = useApp((s) => s.feed.find((x) => x.id === id));
   const who = useApp((s) => s.friends.find((p) => p.id === f?.friendId));
+  const saveIdeaFor = useApp((s) => s.saveIdeaFor);
+  const closeSheet = useApp((s) => s.closeSheet);
   const wantToo = useApp((s) => s.wantToo);
   const showToast = useApp((s) => s.showToast);
   if (!f) return null;
@@ -172,6 +174,17 @@ export function FeedItemSheet({ id }: { id: string }) {
         <WantButton big wanted={f.wanted} onPress={() => wantToo(f.id)} />
         <AccentButton label={`Open at ${f.store}`} flex onPress={() => (f.url ? void Linking.openURL(f.url) : showToast('No store link for this one'))} />
       </View>
+      {who ? (
+        <TextLink
+          label={`Save to my ideas for ${who.name}`}
+          color={palette.soft}
+          style={{ alignSelf: 'center' }}
+          onPress={() => {
+            saveIdeaFor(who.id, { name: f.name, price: f.price, store: f.store, url: f.url, image: f.image });
+            closeSheet();
+          }}
+        />
+      ) : null}
     </>
   );
 }
