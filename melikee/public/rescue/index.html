@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeLikee rescue</title>
+<style>
+  :root { --ink: #111; --muted: #8a8a8a; --line: rgba(0,0,0,.08); --inset: #f6f6f6; --pink: #ff3d8b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-weight: 300; font-size: 34px; letter-spacing: -.8px; margin: 0 0 6px; }
+  h2 { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); font-weight: 500; margin: 28px 0 8px; }
+  p { margin: 6px 0; color: #444; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { border-top: 1px solid var(--line); padding: 10px 0; }
+  .row b { font-weight: 500; }
+  button, .btn { display: inline-block; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 15px Inter, system-ui, sans-serif; padding: 14px 22px; cursor: pointer; margin: 6px 8px 6px 0; text-decoration: none; }
+  button.link { background: none; color: var(--ink); text-decoration: underline; padding: 8px 0; }
+  textarea { width: 100%; min-height: 110px; border: 0; border-radius: 10px; background: var(--inset); padding: 12px; font: 13px ui-monospace, monospace; }
+  .ok { color: #2f9e5b; } .warn { color: var(--pink); }
+  ul { margin: 6px 0 0; padding-left: 18px; } li { margin: 2px 0; }
+  label { display: block; padding: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MeLikee rescue</h1>
+  <p>This page reads what this browser has saved for MeLikee, <b>without opening the app or syncing</b>. Use it to save a copy of wishlist items before anything else changes them.</p>
+  <p class="muted">Close any other MeLikee tabs on this device first.</p>
+
+  <div id="found"></div>
+
+  <h2>Import a rescue file into this account</h2>
+  <p class="muted">On the device signed in to the account that lost items. Pick a file (or paste its text), choose what to bring back, then open MeLikee: it saves them to your lists and backup.</p>
+  <input type="file" id="file" accept=".json,application/json">
+  <textarea id="paste" placeholder="…or paste the rescue file’s text here"></textarea>
+  <button class="link" id="read">Read it</button>
+  <div id="import"></div>
+</main>
+<script>
+(function () {
+  var KEY = 'melikee';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  var raw = load();
+  var st = raw && raw.state;
+
+  // ── What this browser has ──
+  var out = '';
+  if (!st) {
+    out = '<h2>This browser</h2><p>No MeLikee data saved in this browser.</p>';
+  } else {
+    var me = (st.profile && st.profile.handle) ? '@' + st.profile.handle : 'this account';
+    var lists = st.lists || [];
+    var name = function (id) { var l = lists.filter(function (x) { return x.id === id; })[0]; return l ? (l.forPerson ? 'For ' + l.forPerson.name : l.name) : id; };
+    var mine = st.items || [];
+    var byList = {};
+    mine.forEach(function (i) { (byList[i.list] = byList[i.list] || []).push(i); });
+    out += '<h2>Your own items (' + esc(me) + ')</h2>';
+    if (!mine.length) out += '<p class="muted">None saved here.</p>';
+    Object.keys(byList).forEach(function (id) { out += '<div class="row"><b>' + esc(name(id)) + '</b> · ' + byList[id].length + '<ul>' + byList[id].slice(0, 6).map(function (i) { return '<li>' + esc(i.name) + '</li>'; }).join('') + (byList[id].length > 6 ? '<li class="muted">…and ' + (byList[id].length - 6) + ' more</li>' : '') + '</ul></div>'; });
+
+    var friends = {};
+    (st.friends || []).forEach(function (f) { friends[f.id] = f; });
+    var fl = (st.friendLists || []).filter(function (l) { return (l.items || []).length; });
+    out += '<h2>Friends’ lists saved here</h2>';
+    if (!fl.length) out += '<p class="muted">None saved here.</p>';
+    fl.forEach(function (l) { var f = friends[l.friendId] || {}; out += '<div class="row"><b>' + esc(f.name || f.handle || 'A friend') + (f.handle ? ' (@' + esc(f.handle) + ')' : '') + ' · ' + esc(l.name) + '</b> · ' + l.items.length + '</div>'; });
+
+    var total = mine.length + fl.reduce(function (n, l) { return n + l.items.length; }, 0);
+    if (total) out += '<p style="margin-top:16px"><button id="dl">Download rescue file</button><button class="link" id="cp">Copy it instead</button></p><p class="muted" id="cpd"></p>';
+  }
+  $('found').innerHTML = out;
+
+  function rescueFile() {
+    var friends = {};
+    (st.friends || []).forEach(function (f) { friends[f.id] = { name: f.name, handle: f.handle }; });
+    return {
+      melikeeRescue: 1, at: new Date().toISOString(),
+      from: st.profile && st.profile.handle,
+      own: { lists: (st.lists || []).map(function (l) { return { id: l.id, name: l.name, forPerson: l.forPerson }; }), items: st.items || [] },
+      friendLists: (st.friendLists || []).map(function (l) { var f = friends[l.friendId] || {}; return { handle: f.handle, friendName: f.name, listId: l.listId, name: l.name, items: l.items }; }),
+      feed: st.feed || [],
+    };
+  }
+  if ($('dl')) $('dl').onclick = function () {
+    var blob = new Blob([JSON.stringify(rescueFile(), null, 1)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'melikee-rescue-' + (st.profile && st.profile.handle || 'device') + '.json'; a.click();
+  };
+  if ($('cp')) $('cp').onclick = function () {
+    var t = JSON.stringify(rescueFile());
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $('cpd').textContent = 'Copied. Paste it into a message to yourself.'; }, function () { $('paste').value = t; $('cpd').textContent = 'Couldn’t copy; it’s in the box below — select it and copy.'; });
+  };
+
+  // ── Import ──
+  var groups = [];
+  function readText(t) {
+    var r; try { r = JSON.parse(t); } catch (e) { $('import').innerHTML = '<p class="warn">That isn’t a rescue file.</p>'; return; }
+    if (!r || !r.melikeeRescue) { $('import').innerHTML = '<p class="warn">That isn’t a rescue file.</p>'; return; }
+    var cur = load(); var cs = cur && cur.state;
+    if (!cs || !cs.onboarded) { $('import').innerHTML = '<p class="warn">Open MeLikee and sign in on this device first, then come back.</p>'; return; }
+    var myHandle = cs.profile && cs.profile.handle;
+    groups = [];
+    // Items this account had (a copy from one of its own devices).
+    if (r.from && r.from === myHandle) {
+      var by = {}; (r.own.items || []).forEach(function (i) { (by[i.list] = by[i.list] || []).push({ name: i.name, price: i.price, store: i.store, url: i.url, image: i.image, size: i.size, note: i.note, star: i.star, upc: i.upc || '—', pending: i.pending, query: i.query }); });
+      Object.keys(by).forEach(function (id) { var l = (r.own.lists || []).filter(function (x) { return x.id === id; })[0]; groups.push({ label: 'Your ' + (l ? l.name : id), listId: id, items: by[id] }); });
+    }
+    // This account's lists as a friend saw them.
+    (r.friendLists || []).forEach(function (l) {
+      if (!myHandle || l.handle !== myHandle || !(l.items || []).length) return;
+      groups.push({ label: l.name + ' (as ' + (r.from ? '@' + r.from : 'a friend') + ' saw it)', listId: l.listId || 'w', items: l.items.filter(function (i) { return !i.pending || i.name; }).map(function (i) { return { name: i.name, price: i.price, store: i.store, url: i.url, image: i.image, size: i.size, note: i.note, star: i.star, upc: '—' }; }) });
+    });
+    if (!groups.length) { $('import').innerHTML = '<p class="warn">Nothing in that file belongs to @' + esc(myHandle) + '.</p>'; return; }
+    var have = {}; (cs.items || []).forEach(function (i) { have[(i.list + '|' + i.name).toLowerCase()] = 1; });
+    var listName = function (id) { var l = (cs.lists || []).filter(function (x) { return x.id === id; })[0]; return l ? l.name : 'My wants'; };
+    $('import').innerHTML = '<h2>Found for @' + esc(myHandle) + '</h2>' + groups.map(function (g, n) {
+      var fresh = g.items.filter(function (i) { return !have[(g.listId + '|' + i.name).toLowerCase()]; });
+      g.fresh = fresh;
+      return '<label><input type="checkbox" data-g="' + n + '" ' + (fresh.length ? 'checked' : 'disabled') + '> <b>' + esc(g.label) + '</b> → ' + esc(listName(g.listId)) + ': ' + fresh.length + ' to add' + (g.items.length - fresh.length ? ' <span class="muted">(' + (g.items.length - fresh.length) + ' already there)</span>' : '') + '</label>';
+    }).join('') + '<p><button id="go">Add them to my lists</button></p><p id="done"></p>';
+    $('go').onclick = function () {
+      var c = load(); var s = c.state; var now = Date.now();
+      var ids = (s.lists || []).map(function (l) { return l.id; });
+      var next = Math.max(s.nextId || 100, (s.items || []).reduce(function (m, i) { return Math.max(m, i.id + 1); }, 100));
+      var added = 0; var seen = {};
+      (s.items || []).forEach(function (i) { seen[(i.list + '|' + i.name).toLowerCase()] = 1; });
+      s.vault = s.vault || { cursor: null, dirtyLists: {}, dirtyItems: {}, dirtySettings: null, savedAt: null };
+      s.vault.dirtyItems = s.vault.dirtyItems || {};
+      Array.prototype.forEach.call(document.querySelectorAll('input[data-g]:checked'), function (box) {
+        var g = groups[+box.getAttribute('data-g')];
+        var list = ids.indexOf(g.listId) >= 0 ? g.listId : 'w';
+        g.fresh.forEach(function (i, k) {
+          var key = (list + '|' + i.name).toLowerCase(); if (seen[key]) return; seen[key] = 1;
+          var id = next++;
+          var item = Object.assign({}, i, { id: id, list: list, added: 'rescued · ' + new Date().toLocaleDateString(), createdAt: now - k, alert: true });
+          Object.keys(item).forEach(function (x) { if (item[x] === undefined) delete item[x]; });
+          s.items = [item].concat(s.items || []);
+          s.vault.dirtyItems[String(id)] = now; // so the app backs it up and republishes
+          added++;
+        });
+      });
+      s.nextId = next;
+      localStorage.setItem(KEY, JSON.stringify(c));
+      $('done').innerHTML = '<span class="ok">Added ' + added + '.</span> <a class="btn" href="/">Open MeLikee</a>';
+    };
+  }
+  $('file').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { readText(String(rd.result)); }; rd.readAsText(f); };
+  $('read').onclick = function () { readText($('paste').value); };
+})();
+</script>
+</body>
+</html>
