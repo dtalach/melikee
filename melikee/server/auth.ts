@@ -5,6 +5,7 @@
  *   acct:<phoneKey>      { phoneLast2, birth, secretHash (its first device: owns the page), createdAt }
  *   owner:<secretHash>   phoneKey — which verified account a device secret belongs to (one per device)
  *   owns:<secretHash>    handle — the page that device secret publishes
+ *   gid:<googleKey>      account key — the account a Google login opens (see Google below)
  *   rl:<scope>:<id>      rate-limit counters
  *
  * Numbers are never stored: `phoneKey` is an HMAC of the E.164 number with a
@@ -23,6 +24,8 @@ export type Account = {
   birth: Birth;
   secretHash: string;
   createdAt: number;
+  /** A Google login opens this account (gid:<googleKey> points here). */
+  google?: boolean;
   /** Stable id other people's friend records point at (handles can change). */
   uid?: string;
   handle?: string;
@@ -168,6 +171,65 @@ export async function signIn(e164: string, opts: { birth?: Birth; deviceSecret?:
   await s.set(`owner:${secretHash}`, key);
   const handle = await s.get<string>(`owns:${existing.secretHash}`);
   return { kind: 'restored', secret, handle: handle == null ? null : String(handle), birth: existing.birth };
+}
+
+// ── Google ─────────────────────────────────────────────────────────────────
+//   gid:<googleKey>   account key — which account a Google login opens
+// googleKey is an HMAC of Google's account id with the same pepper as phones,
+// so the database can't be matched to Google accounts on its own. An account
+// made with Google lives at acct:<googleKey>; one made with a phone keeps its
+// phoneKey and gets the gid: pointer when Google is connected.
+
+export function googleKey(sub: string) {
+  const pepper = process.env.MELIKEE_PHONE_PEPPER;
+  if (!pepper) throw new Error('MELIKEE_PHONE_PEPPER is not set');
+  return 'g' + createHmac('sha256', pepper).update(`google:${sub}`).digest('hex');
+}
+
+/**
+ * Sign in with a verified Google account: join the account it's connected to,
+ * or (with a birthday, 13+) create one. Same rules as a phone: every device
+ * stays signed in, and a device that published before keeps its page.
+ */
+export async function signInGoogle(sub: string, opts: { birth?: Birth; deviceSecret?: string }): Promise<VerifyResult> {
+  const s = getStore();
+  const gk = googleKey(sub);
+  const key = await s.get<string>(`gid:${gk}`);
+  const secret = randomBytes(24).toString('base64url');
+  const secretHash = sha(secret);
+  const existing = key ? await s.get<Account>(`acct:${key}`) : null;
+
+  if (!key || !existing) {
+    if (!opts.birth) return { kind: 'needs_birthday' };
+    if (ageOn(opts.birth) < 13) return { kind: 'too_young' };
+    await s.set(`acct:${gk}`, { phoneLast2: '', birth: opts.birth, secretHash, createdAt: Date.now(), google: true } satisfies Account);
+    await s.set(`gid:${gk}`, gk);
+    await s.set(`owner:${secretHash}`, gk);
+    if (opts.deviceSecret) await movePage(sha(opts.deviceSecret), secretHash);
+    return { kind: 'created', secret };
+  }
+
+  await s.set(`owner:${secretHash}`, key);
+  const handle = await s.get<string>(`owns:${existing.secretHash}`);
+  return { kind: 'restored', secret, handle: handle == null ? null : String(handle), birth: existing.birth };
+}
+
+/**
+ * Connect a Google login to the signed-in account (a phone account adding
+ * Google). Refused if that Google login already opens a different account.
+ */
+export async function linkGoogle(deviceSecret: string, sub: string): Promise<'ok' | 'signed_out' | 'taken'> {
+  const s = getStore();
+  const key = await s.get<string>(`owner:${sha(deviceSecret)}`);
+  if (!key) return 'signed_out';
+  const acct = await s.get<Account>(`acct:${key}`);
+  if (!acct) return 'signed_out';
+  const gk = googleKey(sub);
+  const current = await s.get<string>(`gid:${gk}`);
+  if (current && current !== key) return 'taken';
+  await s.set(`gid:${gk}`, key);
+  if (!acct.google) await s.set(`acct:${key}`, { ...acct, google: true } satisfies Account);
+  return 'ok';
 }
 
 /** Re-points a page from one device secret to another. Returns its handle. */
