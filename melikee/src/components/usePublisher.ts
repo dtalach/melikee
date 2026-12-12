@@ -40,7 +40,7 @@ export function usePublisher() {
           last = key;
           useApp.setState({ publishState: 'live', publishedHandle: body.handle });
         } else if (res.code === 'signed_out') {
-          // The server no longer recognises this device (signed in on another phone).
+          // The server no longer recognises this device's secret.
           useApp.setState({ publishState: 'signed_out', phone: null });
         } else if (res.code === 'taken') {
           last = key; // don't hammer; a handle change makes a new key

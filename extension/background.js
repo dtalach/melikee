@@ -10,9 +10,10 @@ const WIDTH = 420;
 const HEIGHT = 820;
 
 async function openAdd(url) {
-  if (!/^https?:\/\//i.test(url || '')) return; // chrome://, new tabs, files: nothing to add
-  const target = `${APP}/?add=${encodeURIComponent(url)}`;
-  const base = { url: target, type: 'popup', width: WIDTH, height: HEIGHT };
+  // A web page's link goes in; anything else (a new tab, chrome:// pages)
+  // still opens MeLikee, so the button never seems to do nothing.
+  const target = /^https?:\/\//i.test(url || '') ? `${APP}/?add=${encodeURIComponent(url)}` : APP;
+  const base = { url: target, type: 'popup', width: WIDTH, height: HEIGHT, focused: true };
   // Beside the current window's right edge, like a phone next to the page,
   // kept inside that window so Chrome never refuses it as off-screen.
   try {
@@ -27,11 +28,13 @@ async function openAdd(url) {
   }
 }
 
-// Toolbar button: add the page you're on.
-chrome.action.onClicked.addListener((tab) => openAdd(tab.url));
+// Toolbar button: add the page you're on. Chrome only shares the tab's
+// address with the "activeTab" permission (granted for the click itself).
+chrome.action.onClicked.addListener((tab) => openAdd(tab.url || tab.pendingUrl));
 
 // Right-click: add a link, or the page.
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll();
   chrome.contextMenus.create({ id: 'melikee-link', title: 'Add link to MeLikee', contexts: ['link'] });
   chrome.contextMenus.create({ id: 'melikee-page', title: 'Add this page to MeLikee', contexts: ['page'] });
 });

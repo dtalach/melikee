@@ -245,9 +245,24 @@ export function cleanLists(lists: unknown): PublicList[] | null {
 
 // ── owner ──────────────────────────────────────────────────────────────────
 
+/**
+ * Who a page belongs to, for this device secret. A signed-in account can be
+ * on several devices (phone, laptop); its page belongs to the account's
+ * first secret (`acct.secretHash`), whichever of its devices is asking.
+ * A device that isn't signed in owns pages by its own secret.
+ */
+export async function ownerOf(secret: string): Promise<string> {
+  const s = getStore();
+  const mine = hash(secret);
+  const key = await s.get<string>(`owner:${mine}`);
+  if (!key) return mine;
+  const acct = await s.get<{ secretHash?: string }>(`acct:${key}`);
+  return acct?.secretHash ?? mine;
+}
+
 export async function publish(req: PublishRequest): Promise<'ok' | 'taken'> {
   const s = getStore();
-  const owner = hash(req.secret);
+  const owner = await ownerOf(req.secret);
   const existing = await s.get<PageDoc>(pageKey(req.handle));
   if (existing && existing.owner !== owner) return 'taken';
 
@@ -273,14 +288,14 @@ export async function publish(req: PublishRequest): Promise<'ok' | 'taken'> {
 /** The owner's published lists (no dibs: the wisher never sees them). For restoring on a new phone. */
 export async function ownPage(handle: string, secret: string) {
   const doc = await getStore().get<PageDoc>(pageKey(handle));
-  if (!doc || doc.owner !== hash(secret)) return null;
+  if (!doc || doc.owner !== (await ownerOf(secret))) return null;
   return { name: doc.name, sizes: doc.sizes, lists: doc.lists };
 }
 
 /** Is this handle owned by someone other than the holder of `secret`? */
 export async function isTaken(handle: string, secret?: string): Promise<boolean> {
   const doc = await getStore().get<PageDoc>(pageKey(handle));
-  return !!doc && (!secret || doc.owner !== hash(secret));
+  return !!doc && (!secret || doc.owner !== (await ownerOf(secret)));
 }
 
 // ── gifters ────────────────────────────────────────────────────────────────
