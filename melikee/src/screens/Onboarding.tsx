@@ -11,7 +11,8 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { handleNote, useHandleCheck } from '@/components/useHandleCheck';
-import { formatPhone, phoneDigits, sendCode, verifyCode } from '@/lib/auth';
+import { GoogleButton, googleAvailable } from '@/components/GoogleButton';
+import { formatPhone, googleSignIn, phoneDigits, sendCode, verifyCode } from '@/lib/auth';
 import type { VerifyResponse } from '@/lib/authContract';
 import { ageOn, DAYS, MONTHS, type Month } from '@/lib/dates';
 import { useApp } from '@/store/useApp';
@@ -20,7 +21,8 @@ import { Chevron } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
 import { AccentButton, Field, LimeButton, noOutline, SectionLabel, Select, T, Tap, TextLink } from '@/ui/primitives';
 
-type Mode = 'signup' | 'signin' | 'verify';
+/** 'google': signing up with Google (birthday, then handle; no phone). */
+type Mode = 'signup' | 'signin' | 'verify' | 'google';
 type Step = 'welcome' | 'verifyIntro' | 'birthday' | 'phone' | 'code' | 'handle' | 'parent';
 
 const RESEND_SECONDS = 30;
@@ -59,6 +61,8 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [noAccount, setNoAccount] = useState(false);
+  /** The Google ID token while a new Google sign-up gives its birthday. */
+  const [gcred, setGcred] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -80,6 +84,8 @@ export function Onboarding() {
       ? ['welcome', 'phone', 'code']
       : mode === 'verify'
         ? ['verifyIntro', 'phone', 'code']
+        : mode === 'google'
+          ? ['welcome', 'birthday', 'handle', ...(age < 18 ? (['parent'] as Step[]) : [])]
         : ['welcome', 'birthday', 'phone', 'code', 'handle', ...(age < 18 ? (['parent'] as Step[]) : [])];
   const index = order.indexOf(step);
   const last = index === order.length - 1;
@@ -141,6 +147,63 @@ export function Onboarding() {
     }
     next();
   };
+
+  // ── Google ──
+  const birthNum = { year: birth.year, month: MONTHS.indexOf(month) + 1, day: birth.day };
+  const withGoogle = async (credential: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    let r = await googleSignIn({ credential, deviceSecret: ownerSecret });
+    // Already using the app here, just not signed in: this profile's birthday makes the account.
+    if (!r.ok && r.code === 'needs_birthday' && mode === 'verify') r = await googleSignIn({ credential, deviceSecret: ownerSecret, birth: birthNum });
+    setBusy(false);
+    if (!r.ok) {
+      if (r.code === 'needs_birthday') {
+        // New to MeLikee: birthday (13+), then a handle. No phone needed.
+        setGcred(credential);
+        setMode('google');
+        go('birthday');
+      } else if (r.code === 'too_young') useApp.setState({ ageBlocked: true });
+      else setError(r.message);
+      return;
+    }
+    applySignIn(r);
+    useApp.setState({ onboarded: true, stack: [{ name: 'feed' }] });
+    showToast(r.kind === 'restored' ? `Welcome back, @${useApp.getState().profile.handle}` : 'Signed in with Google ✓');
+  };
+  const googleSignUp = async () => {
+    if (!gcred || busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await googleSignIn({ credential: gcred, deviceSecret: ownerSecret, birth: birthNum });
+    setBusy(false);
+    if (!r.ok) {
+      if (r.code === 'too_young') useApp.setState({ ageBlocked: true });
+      else {
+        // The Google token is short-lived: start over from the button.
+        setError(r.message);
+        setMode('signup');
+        go('welcome');
+      }
+      return;
+    }
+    applySignIn(r);
+    if (r.kind === 'restored') {
+      useApp.setState({ onboarded: true, stack: [{ name: 'feed' }] });
+      showToast(`Welcome back, @${useApp.getState().profile.handle}`);
+      return;
+    }
+    go('handle');
+  };
+  const orGoogle = googleAvailable() ? (
+    <View style={{ gap: 10, alignItems: 'center' }}>
+      <T size={12} color={palette.muted} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>
+        or
+      </T>
+      <GoogleButton onCredential={(c) => void withGoogle(c)} />
+    </View>
+  ) : null;
 
   const done = (parentContact = parent) => {
     finish({ handle: h, name: firstName.trim(), birthday: birth, parent: parentContact.trim() });
@@ -212,10 +275,12 @@ export function Onboarding() {
                   Snap what you want. Friends see it. Family calls dibs. No more guessing gifts.
                 </T>
               </View>
+              {errorLine}
               {nextBtn('Get started', () => {
                 setMode('signup');
                 go('birthday');
               })}
+              {orGoogle}
               <TextLink
                 label="I already have an account"
                 color={palette.soft}
@@ -235,6 +300,7 @@ export function Onboarding() {
                 {title('Verify your phone', 'MeLikee now signs in with your phone number. It keeps your page yours, even on a new phone. We text you a code; your number stays private.')}
               </View>
               {nextBtn('Continue', () => go('phone'))}
+              {orGoogle}
             </>
           ) : null}
 
@@ -247,7 +313,8 @@ export function Onboarding() {
                 <Select value={year} options={years} onChange={setYear} size={15} pad={13} style={{ flex: 1 }} accessibilityLabel="Year" />
               </View>
               <View style={{ flex: 1 }} />
-              {nextBtn('Next', () => (age < 13 ? useApp.setState({ ageBlocked: true }) : next()))}
+              {errorLine}
+              {nextBtn('Next', () => (age < 13 ? useApp.setState({ ageBlocked: true }) : mode === 'google' ? void googleSignUp() : next()))}
             </>
           ) : null}
 
@@ -278,6 +345,7 @@ export function Onboarding() {
               </T>
               <View style={{ flex: 1 }} />
               {nextBtn(busy ? 'Sending…' : 'Text me a code', text, phoneDigits(phone).length !== 10)}
+              {mode !== 'signup' ? orGoogle : null}
             </>
           ) : null}
 

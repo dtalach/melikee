@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
+import { GoogleButton, googleAvailable } from '@/components/GoogleButton';
+import { linkGoogle } from '@/lib/auth';
 import { handleNote, useHandleCheck } from '@/components/useHandleCheck';
 
 import { DAYS, label, MONTHS, shortDate, type Month } from '@/lib/dates';
 import { cleanSizes, MAX_SIZE, SIZE_FIELDS, TOP_SIZES, type Sizes } from '@/lib/sizes';
 import { listById, useApp, visibleLists } from '@/store/useApp';
 import { brand, font, palette } from '@/theme/tokens';
-import { AccentButton, Field, LimeButton, PhotoBox, Select, SheetTitle, T, Tap, ToggleRow, noOutline } from '@/ui/primitives';
+import { AccentButton, Field, LimeButton, PhotoBox, SectionLabel, Select, SheetTitle, T, Tap, ToggleRow, noOutline } from '@/ui/primitives';
 
 export function BdaySheet() {
   const p = useApp((s) => s.profile);
@@ -300,7 +302,50 @@ export function HandleSheet() {
           showToast(h !== current ? `You’re @${h} now` : 'Saved');
         }}
       />
+      <ConnectGoogle />
     </>
+  );
+}
+
+/** Settings → Account: let a Google login open this account too (one tap on a laptop). */
+function ConnectGoogle() {
+  const linked = useApp((s) => s.googleLinked);
+  const secret = useApp((s) => s.ownerSecret);
+  const signedIn = useApp((s) => !!s.phone);
+  const showToast = useApp((s) => s.showToast);
+  const [err, setErr] = useState<string | null>(null);
+  if (!googleAvailable() || !signedIn) return null;
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: palette.vio33, paddingTop: 14, marginTop: 4, gap: 10 }}>
+      <SectionLabel>Sign in with Google</SectionLabel>
+      {linked ? (
+        <T size={14} color={palette.soft}>
+          Google connected ✓ — use “Continue with Google” to sign in on any computer.
+        </T>
+      ) : (
+        <>
+          <T size={13} color={palette.muted} style={{ lineHeight: 19 }}>
+            Connect Google to sign in on a computer in one tap. Your phone number keeps working too.
+          </T>
+          <GoogleButton
+            text="continue_with"
+            onCredential={async (c) => {
+              setErr(null);
+              const r = await linkGoogle(c, secret);
+              if (r.ok) {
+                useApp.setState({ googleLinked: true });
+                showToast('Google connected ✓');
+              } else setErr(r.message);
+            }}
+          />
+          {err ? (
+            <T size={13} color={brand.pink}>
+              {err}
+            </T>
+          ) : null}
+        </>
+      )}
+    </View>
   );
 }
 

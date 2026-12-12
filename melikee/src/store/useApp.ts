@@ -171,7 +171,10 @@ type Content = {
   /** The handle last published under, so a handle change removes the old page. */
   publishedHandle: string | null;
   /** The verified number this account signs in with; only its last two digits are kept. */
-  phone: { last2: string; verifiedAt: number } | null;
+  /** Signed in. `last2` is '' for an account made with Google; `google`: signed in this time with Google. */
+  phone: { last2: string; verifiedAt: number; google?: boolean } | null;
+  /** A Google login opens this account (connected, or used to sign in). */
+  googleLinked: boolean;
   /** Someone under 13 tried to sign up on this device. MeLikee is 13+ (like Snapchat), so it stays blocked. */
   ageBlocked: boolean;
   /** Backup bookkeeping (src/lib/vault.ts). Kept on the device so changes made offline still go up. */
@@ -352,6 +355,7 @@ function freshContent(): Content {
     gifterId: secret(),
     publishedHandle: null,
     phone: null,
+    googleLinked: false,
     ageBlocked: false,
     vault: freshVault(),
   };
@@ -962,7 +966,7 @@ export const useApp = create<AppState>()(
       applySignIn: (r) => {
         const s0 = get();
         // A new sign-in starts the backup over: it fetches what the account has.
-        const patch: Partial<AppState> = { ownerSecret: r.secret, phone: { last2: r.phoneLast2, verifiedAt: Date.now() }, vault: freshVault() };
+        const patch: Partial<AppState> = { ownerSecret: r.secret, phone: { last2: r.phoneLast2, verifiedAt: Date.now(), google: r.google || undefined }, vault: freshVault(), ...(r.google ? { googleLinked: true } : {}) };
         if (r.kind === 'restored' && r.birth && MONTHS[r.birth.month - 1]) {
           patch.profile = { ...s0.profile, birthday: { month: MONTHS[r.birth.month - 1], day: r.birth.day, year: r.birth.year }, birthdaySet: true };
         }

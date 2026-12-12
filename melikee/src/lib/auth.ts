@@ -1,5 +1,5 @@
 /** Phone sign-in, app side. See `api/auth.ts`. */
-import type { StartResponse, VerifyRequest, VerifyResponse } from './authContract';
+import type { GoogleRequest, LinkGoogleResponse, StartResponse, VerifyRequest, VerifyResponse } from './authContract';
 import { apiBase } from './match';
 
 async function post<T>(body: unknown): Promise<T> {
@@ -16,6 +16,12 @@ async function post<T>(body: unknown): Promise<T> {
 export const sendCode = (phone: string) => post<StartResponse>({ action: 'start', phone });
 
 export const verifyCode = (req: Omit<VerifyRequest, 'action'>) => post<VerifyResponse>({ action: 'verify', ...req });
+
+/** Sign in with Google (or sign up, with a birthday). */
+export const googleSignIn = (req: Omit<GoogleRequest, 'action' | 'link'>) => post<VerifyResponse>({ action: 'google', ...req });
+
+/** Connect a Google login to the account this device is signed in to. */
+export const linkGoogle = (credential: string, secret: string) => post<LinkGoogleResponse>({ action: 'google', credential, link: secret });
 
 /** (555) 123-4567 as it's typed. Keeps only the 10 digits after an optional leading 1. */
 export function formatPhone(raw: string) {
