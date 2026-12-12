@@ -69,9 +69,12 @@ export function FriendListScreen({ id }: { id: string }) {
           right={<Avatar initial={friend.initial} size={40} ring={days != null && days <= SOON_DAYS ? ringSoon : palette.deep} fontSize={14} />}
         />
       </View>
+      {/* One scroll for everything under the title: the boards strip and sort row
+          scroll with the items, so a long list can't squeeze them. */}
+      <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
       {siblings.length > 1 ? (
         // All their lists as boards; the one you're on is outlined.
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 22, paddingBottom: 14 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 22, paddingBottom: 14 }}>
           {siblings.map((l) => (
             <MiniBoard
               key={l.id}
@@ -89,7 +92,7 @@ export function FriendListScreen({ id }: { id: string }) {
         </ScrollView>
       ) : null}
       <SortRow by={by} onPick={setBy} note={`★ = ${friend.name} really wants`} />
-      <ScrollView contentContainerStyle={{ paddingTop: 2, paddingHorizontal: 22, paddingBottom: 110, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }}>
+      <View style={{ paddingTop: 2, paddingHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }}>
         {items.map((a) => {
           const mine = !!dibs[a.id];
           const taken = !!a.taken;
@@ -157,6 +160,7 @@ export function FriendListScreen({ id }: { id: string }) {
             Dibs are secret. {friend.name} will never know it was you.
           </T>
         </View>
+      </View>
       </ScrollView>
     </Appear>
   );
