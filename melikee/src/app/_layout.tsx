@@ -5,10 +5,12 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { lockZoom } from '@/lib/noZoom';
 import { useApp } from '@/store/useApp';
 import { palette } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+lockZoom();
 
 /** Saved state arrives a tick after launch; hold the first frame until it has. */
 function useHydrated() {
