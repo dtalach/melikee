@@ -2,8 +2,8 @@
  * Phone sign-in, server side. A texted code via Twilio Verify (4–10 digits:
  * the length is a setting on the Verify service, read with `codeLength`).
  *
- *   acct:<phoneKey>      { phoneLast2, birth, secretHash, createdAt }
- *   owner:<secretHash>   phoneKey — which verified account a device secret belongs to
+ *   acct:<phoneKey>      { phoneLast2, birth, secretHash (its first device: owns the page), createdAt }
+ *   owner:<secretHash>   phoneKey — which verified account a device secret belongs to (one per device)
  *   owns:<secretHash>    handle — the page that device secret publishes
  *   rl:<scope>:<id>      rate-limit counters
  *
@@ -142,10 +142,10 @@ export type VerifyResult =
 
 /**
  * After a correct code: sign in to the existing account for this number, or
- * create one. Either way the device gets a fresh secret; on an existing
- * account that signs out the previous device (its secret stops working).
- * A device that already has a page keeps it: its old secret's page moves to
- * the new secret.
+ * create one. Either way the device gets a fresh secret. On an existing
+ * account the device joins it: every device signed in stays signed in (a
+ * phone and a laptop at once), and they all publish the account's one page,
+ * which stays owned by the account's first secret (see ownerOf in pages.ts).
  */
 export async function signIn(e164: string, opts: { birth?: Birth; deviceSecret?: string }): Promise<VerifyResult> {
   const s = getStore();
@@ -164,12 +164,10 @@ export async function signIn(e164: string, opts: { birth?: Birth; deviceSecret?:
     return { kind: 'created', secret };
   }
 
-  // Existing account: retire the old secret, hand its page to the new one.
-  await s.del(`owner:${existing.secretHash}`);
-  const handle = await movePage(existing.secretHash, secretHash);
-  await s.set(`acct:${key}`, { ...existing, secretHash } satisfies Account);
+  // Existing account: this device joins it. The others stay signed in.
   await s.set(`owner:${secretHash}`, key);
-  return { kind: 'restored', secret, handle, birth: existing.birth };
+  const handle = await s.get<string>(`owns:${existing.secretHash}`);
+  return { kind: 'restored', secret, handle: handle == null ? null : String(handle), birth: existing.birth };
 }
 
 /** Re-points a page from one device secret to another. Returns its handle. */
