@@ -1,9 +1,11 @@
 /**
- * Web only: keep the page at its own size on phones. Pinch and double-tap
- * zoom are turned off (iOS Safari ignores `user-scalable=no`, so the gesture
- * events are stopped too), and tapping a text field no longer zooms in.
- * Works the same in Safari, Chrome and the home-screen app. Native builds
- * don't zoom, so this does nothing there.
+ * Web only: make the page behave like an app on phones.
+ * - It keeps its own size: pinch and double-tap zoom are off (iOS Safari
+ *   ignores `user-scalable=no`, so its gesture events are stopped too), and
+ *   tapping a text field doesn't zoom in.
+ * - Controls don't raise the browser's press-and-hold or right-click menu,
+ *   select text or flash grey; text fields still do.
+ * Same in Safari, Chrome and the home-screen app; nothing on native builds.
  */
 import { Platform } from 'react-native';
 
@@ -22,9 +24,22 @@ export function lockZoom() {
   meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no';
 
   // Scrolling still works in every direction; pinch and double-tap zoom don't.
+  // App controls behave like an app: no press-and-hold callout (Paste, Speak,
+  // Look Up), no text selection and no grey tap flash. Text fields keep them.
   const style = document.createElement('style');
-  style.textContent = 'html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}';
+  style.textContent = [
+    'html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}',
+    '*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}',
+    'input,textarea,[contenteditable="true"]{-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}',
+  ].join('');
   document.head.appendChild(style);
+
+  // No right-click / long-press menu outside text fields.
+  document.addEventListener('contextmenu', (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && t.closest('input,textarea,[contenteditable="true"]')) return;
+    e.preventDefault();
+  });
 
   // iOS Safari's own pinch gesture events.
   const stop = (e: Event) => e.preventDefault();

@@ -2,12 +2,12 @@
  * The bottom dock: Home · Lists · shutter · Friends · Me. Home holds both
  * For you (gift ideas) and Friends (the Feed).
  *
- * Tapping the shutter opens the full-screen camera; new shinies go to the
- * list used last, or to the list on screen. Holding it (450ms) opens
+ * Touching the + opens the full-screen camera straight away (Say mode is one
+ * swipe away in the camera); new shinies go to the list used last, or to the
+ * list on screen. Holding it (450ms) opens
  * the camera straight into Say mode; letting go captures.
  */
 import * as Haptics from 'expo-haptics';
-import { useRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,9 +27,6 @@ export function Dock({ route }: { route: Route; light?: boolean }) {
   const friendsBadge = useApp((s) => s.requests.length > 0);
   // On a list's page the + adds to that list (and it becomes the list used last).
   const here = route.name === 'list' ? route.id : undefined;
-  const held = useRef(false);
-  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const active = (n: string) => {
     if (n === 'lists') return route.name === 'lists' || route.name === 'list';
     if (n === 'me') return route.name === 'me' || route.name === 'settings';
@@ -39,25 +36,9 @@ export function Dock({ route }: { route: Route; light?: boolean }) {
   };
   const color = (n: string) => (active(n) ? palette.text : palette.muted);
 
+  // The camera opens the moment a finger touches the +, not when it lifts:
+  // no waiting, and no long press for the browser to turn into its own menu.
   const onPressIn = () => {
-    held.current = false;
-    if (hold.current) clearTimeout(hold.current);
-    hold.current = setTimeout(() => {
-      held.current = true;
-      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-      // The dock goes away with the camera, so its press can't carry on into
-      // dictation: holding opens the camera ready in Say mode instead.
-      openCamera({ mode: 'say', dest: here });
-    }, 450);
-  };
-  const onPressOut = () => {
-    if (hold.current) clearTimeout(hold.current);
-  };
-  const onPress = () => {
-    if (held.current) {
-      held.current = false;
-      return;
-    }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     openCamera({ dest: here });
   };
@@ -100,24 +81,19 @@ export function Dock({ route }: { route: Route; light?: boolean }) {
       {item('feed', 'Home', <TabHome color={color('feed')} />)}
       {item('lists', 'Lists', <TabLists color={color('lists')} />)}
       <Breathe on={firstRun} period={3400} style={{ marginTop: 2 }}>
+        {/* A 72px target around the 52px circle, so a slightly-off tap still counts. */}
         <Pressable
-          onPress={onPress}
           onPressIn={onPressIn}
-          onPressOut={onPressOut}
+          // A plain tap too: some touch paths on the web only report the press, not its start.
+          onPress={onPressIn}
           accessibilityRole="button"
           accessibilityLabel="Add a shiny"
-          accessibilityHint="Opens the camera. Hold to open it in Say mode."
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 26,
-            marginHorizontal: 6,
-            backgroundColor: accent.add,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          accessibilityHint="Opens the camera"
+          style={{ width: 72, height: 72, marginTop: -10, marginBottom: -10, marginHorizontal: -4, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Plus color={accent.ink} />
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: accent.add, alignItems: 'center', justifyContent: 'center' }}>
+            <Plus color={accent.ink} />
+          </View>
         </Pressable>
       </Breathe>
       {item('people', 'Friends', <People size={22} strokeWidth={1.4} color={color('people')} />, friendsBadge)}
