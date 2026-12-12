@@ -19,14 +19,17 @@ import { sha } from './auth';
 import { getStore } from './pages';
 
 /**
- * `was`/`wasAt`: a deleted record keeps its last contents for TRASH_MS, never
- * sent to devices, so a deletion by mistake (or a bug) can be undone with
- * `undelete`.
+ * `was`/`wasAt`: a deleted record keeps its last contents (Recently deleted),
+ * never sent to devices in a sync, so a deletion by mistake (or a bug) can be
+ * undone with `undelete`. The newest TRASH_CAP are kept; older ones fall off.
  */
 type Stored<T> = { at: number; rev: number; del?: true; data?: T; photo?: true; was?: T; wasAt?: number };
 
-/** How long a deleted shiny or list can still be brought back. */
-export const TRASH_MS = 30 * 86_400_000;
+/** How many deleted shinies and lists an account keeps to bring back (newest first). */
+export const TRASH_CAP = 2000;
+
+/** One thing in Recently deleted. */
+export type TrashEntry = { kind: 'item' | 'list'; id: string; wasAt: number; data: Item | VaultList };
 
 const vaultKey = (k: string) => `vault:${k}`;
 const photoKey = (k: string) => `vaultph:${k}`;
@@ -93,15 +96,34 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
 
   let rev0 = 0;
   const writes: Record<string, Stored<unknown>> = {};
-  // Undo deletions made since a moment (Settings → Recently deleted, or support).
-  const since = typeof req.undelete?.since === 'number' ? Math.max(req.undelete.since, now - TRASH_MS) : null;
+  // Undo deletions (Settings → Recently deleted): by id, or everything since a moment.
+  const un = req.undelete;
+  const since = typeof un?.since === 'number' ? un.since : null;
+  const pick = new Set([...(Array.isArray(un?.items) ? un!.items.map((x) => `i:${x}`) : []), ...(Array.isArray(un?.lists) ? un!.lists.map((x) => `l:${x}`) : [])]);
   let undeleted = 0;
-  if (since != null) {
-    for (const [field, cur] of Object.entries(all)) {
-      if (!cur.del || !cur.was || (cur.wasAt ?? 0) < since) continue;
+  if (since != null || pick.size) {
+    const revive = async (field: string) => {
+      const cur = all[field];
+      if (!cur?.del || !cur.was || writes[field]) return false;
       if (!rev0) rev0 = await s.counter(revKey(key));
       writes[field] = { at: now, rev: rev0, data: cur.was, ...(cur.photo ? { photo: true } : {}) };
       undeleted++;
+      return true;
+    };
+    for (const [field, cur] of Object.entries(all)) {
+      if (!cur.del || !cur.was) continue;
+      if (pick.has(field) || (since != null && (cur.wasAt ?? 0) >= since)) await revive(field);
+    }
+    // A shiny comes back to its list: bring the list back too if it was deleted,
+    // or put it on My wants if its list is gone for good.
+    for (const [field, w] of Object.entries(writes)) {
+      if (!field.startsWith('i:') || !w.data) continue;
+      const item = w.data as Item;
+      const lf = `l:${item.list}`;
+      const list = writes[lf] ?? all[lf];
+      if (list && !list.del) continue;
+      if (list?.del && list.was && (await revive(lf))) continue;
+      if (list?.del || (!list && item.list !== 'w')) writes[field] = { ...w, data: { ...item, list: 'w' } };
     }
   }
   const photos: Record<string, string> = {};
@@ -115,7 +137,7 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
     if (!rev) rev = await s.counter(revKey(key));
     const keepPhoto = prefix === 'i:' && !rec.del && photo != null;
     // Deleting keeps the last contents (and photo) in the trash for a while.
-    const trash = rec.del ? (cur && !cur.del && cur.data ? { was: cur.data, wasAt: now } : cur?.was && (cur.wasAt ?? 0) > now - TRASH_MS ? { was: cur.was, wasAt: cur.wasAt } : {}) : {};
+    const trash = rec.del ? (cur && !cur.del && cur.data ? { was: cur.data, wasAt: now } : cur?.was ? { was: cur.was, wasAt: cur.wasAt } : {}) : {};
     writes[field] = { at: rec.at, rev, ...(rec.del ? { del: true } : { data: rec.data }), ...(keepPhoto || (rec.del && cur?.photo) ? { photo: true } : {}), ...trash };
     if (prefix === 'i:') {
       if (photo) photos[rec.id] = photo;
@@ -125,6 +147,15 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
 
   // Size caps count live records only; tombstones are cheap.
   const merged: Record<string, Stored<unknown>> = { ...all, ...writes };
+  // Recently deleted keeps the newest TRASH_CAP; older ones lose their contents.
+  const trashed = Object.entries(merged).filter(([, r]) => r.del && r.was).sort((a, b) => (b[1].wasAt ?? 0) - (a[1].wasAt ?? 0));
+  for (const [field, r] of trashed.slice(TRASH_CAP)) {
+    const { was: _w, wasAt: _a, ...rest } = r;
+    void _w;
+    void _a;
+    writes[field] = rest;
+    merged[field] = rest;
+  }
   const live = (p: string) => Object.entries(merged).filter(([f, r]) => f.startsWith(p) && !r.del).length;
   if (live('l:') > LIMITS.lists || live('i:') > LIMITS.items) throw new VaultError('too_big', 'That’s more than one account can keep.');
 
@@ -159,7 +190,16 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
     ok: true,
     rev: current,
     empty,
-    ...(since != null ? { undeleted } : {}),
+    ...(un ? { undeleted } : {}),
+    // Recently deleted, newest first: asked for with `trash`.
+    ...(req.trash
+      ? {
+          trash: Object.entries(merged)
+            .filter(([f, r]) => r.del && r.was && (f.startsWith('i:') || f.startsWith('l:')))
+            .sort((a, b) => (b[1].wasAt ?? 0) - (a[1].wasAt ?? 0))
+            .map(([f, r]): TrashEntry => ({ kind: f.startsWith('i:') ? 'item' : 'list', id: f.slice(2), wasAt: r.wasAt ?? r.at, data: r.was as Item | VaultList })),
+        }
+      : {}),
     lists: changed.filter(([f]) => f.startsWith('l:')).map(([f, r]) => out<VaultList>(f, r)),
     items: changed
       .filter(([f]) => f.startsWith('i:'))

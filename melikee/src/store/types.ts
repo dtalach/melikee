@@ -203,6 +203,8 @@ export type Route =
   | { name: 'me' }
   | { name: 'settings' }
   | { name: 'notifs' }
+  /** Settings → Recently deleted. */
+  | { name: 'trash' }
   | { name: 'gifter'; listId: string }
   | { name: 'onboarding' };
 

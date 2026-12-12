@@ -350,3 +350,35 @@ export function startVault() {
     if (timer) clearTimeout(timer);
   };
 }
+
+// ── Recently deleted ───────────────────────────────────────────────────────
+
+export type Trash = NonNullable<Extract<VaultResponse, { ok: true }>['trash']>;
+
+/**
+ * Sync first (so nothing waiting to go up is lost), then make one more call
+ * that also asks the server for something extra, and take in what it changed.
+ */
+async function withExtra(extra: Pick<VaultRequest, 'trash' | 'undelete'>): Promise<Extract<VaultResponse, { ok: true }> | { ok: false; message: string }> {
+  await syncVault();
+  const s = useApp.getState();
+  if (!s.onboarded || !s.phone || s.vault.cursor == null) return { ok: false, message: 'Sign in to see what you’ve deleted.' };
+  const r = await post({ secret: s.ownerSecret, cursor: s.vault.cursor, ...extra });
+  if (!r.ok) return { ok: false, message: r.message };
+  applyRemote(r);
+  if (r.photos) applyPhotos(r.photos);
+  setVault({ cursor: r.rev });
+  return r;
+}
+
+/** What this account deleted that can still come back, newest first. */
+export async function fetchTrash(): Promise<{ ok: true; trash: Trash } | { ok: false; message: string }> {
+  const r = await withExtra({ trash: true });
+  return r.ok ? { ok: true, trash: r.trash ?? [] } : r;
+}
+
+/** Bring deleted shinies / lists back (by id, or everything since a moment). Returns how many, and the trash left. */
+export async function restoreTrash(undelete: NonNullable<VaultRequest['undelete']>): Promise<{ ok: true; restored: number; trash: Trash } | { ok: false; message: string }> {
+  const r = await withExtra({ undelete, trash: true });
+  return r.ok ? { ok: true, restored: r.undeleted ?? 0, trash: r.trash ?? [] } : r;
+}
