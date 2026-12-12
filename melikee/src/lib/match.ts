@@ -36,8 +36,8 @@ export type Match = {
   searching?: boolean;
 };
 
-/** The production deployment, used when there's no same-origin API. */
-const DEFAULT_API = 'https://melikee-eight.vercel.app';
+/** The production site, used by the phone apps and anywhere there's no same-origin API. */
+const DEFAULT_API = 'https://melikee.app';
 
 export function apiBase() {
   const env = process.env.EXPO_PUBLIC_API_URL;

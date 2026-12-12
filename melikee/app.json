@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "melikee",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#121212",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#ffffff",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.melikee.client",
@@ -16,18 +16,20 @@
         "NSMicrophoneUsageDescription": "MeLikee uses the microphone so you can say what you want.",
         "NSSpeechRecognitionUsageDescription": "MeLikee turns what you say into the product you're looking for.",
         "NSPhotoLibraryUsageDescription": "MeLikee opens your photos so you can add a screenshot of something you want."
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "app.melikee.client",
       "adaptiveIcon": {
-        "backgroundColor": "#121212",
+        "backgroundColor": "#d4ff2e",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "edgeToEdgeEnabled": true
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "single",
@@ -38,9 +40,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#121212",
+          "backgroundColor": "#ffffff",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
       ],
       [
@@ -70,6 +72,9 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }
