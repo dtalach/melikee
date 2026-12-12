@@ -49,7 +49,8 @@ export type CaptureInput =
   | { source: 'photo' | 'screenshot'; image?: ImagePayload; uri?: string; thumb?: string }
   | { source: 'barcode'; upc: string }
   | { source: 'voice' | 'search' | 'catalog'; query: string }
-  | { source: 'link'; url: string };
+  /** `page`: what the person's browser read off that page (title, price, selected colour), from the Chrome extension. */
+  | { source: 'link'; url: string; page?: string };
 
 const NOTES: Record<CaptureInput['source'], string> = {
   photo: 'reading your photo',
@@ -234,7 +235,7 @@ type Actions = {
   // capture
   openCamera: (opts?: { mode?: CaptureMode; dest?: string; noLens?: boolean }) => void;
   /** Add a product link from outside the app (melikee.app/?add=<url>, used by the Chrome extension). */
-  addFromLink: (url: string) => void;
+  addFromLink: (url: string, page?: string) => void;
   closeCamera: () => void;
   setCapture: (patch: Partial<Capture>) => void;
   runCapture: (input: CaptureInput) => Promise<void>;
@@ -439,9 +440,9 @@ export const useApp = create<AppState>()(
         }
         set({ capture: { ...idleCapture, mode: c.mode, from: c.from } });
       },
-      addFromLink: (url) => {
+      addFromLink: (url, page) => {
         get().openCamera({ noLens: true });
-        void get().runCapture({ source: 'link', url });
+        void get().runCapture({ source: 'link', url, page });
       },
       runCapture: async (input) => {
         clearTimers();
@@ -506,7 +507,7 @@ export const useApp = create<AppState>()(
           } else if (input.source === 'barcode') {
             found = await find({ source: 'barcode', upc: input.upc });
           } else if (input.source === 'link') {
-            found = await find({ source: 'link', url: input.url });
+            found = await find({ source: 'link', url: input.url, hint: input.page });
             if (live() && !found.length) return miss(MISS.badlink());
           } else {
             found = 'query' in input ? await find({ source: input.source, query: input.query }) : [];
@@ -1070,7 +1071,7 @@ async function rematch(id: number, input: CaptureInput | null) {
       query = reading.query;
       hint = [reading.name, reading.detail].filter(Boolean).join(', ');
     }
-    const found = input?.source === 'link' ? await find({ source: 'link', url: input.url, thorough: true }) : query ? await find({ source: 'search', query, hint, thorough: true }) : [];
+    const found = input?.source === 'link' ? await find({ source: 'link', url: input.url, hint: input.page, thorough: true }) : query ? await find({ source: 'search', query, hint, thorough: true }) : [];
     const best = found[0];
     const it = useApp.getState().items.find((i) => i.id === id);
     if (!best || !it || !it.pending) return;

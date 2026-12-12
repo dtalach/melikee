@@ -63,8 +63,8 @@ export function Shell() {
   // melikee.app/?add=<url> (the Chrome extension): add that link. Kept until
   // the person is signed in, then opened in the found sheet.
   useEffect(() => {
-    const url = takeAddParam();
-    if (url && onboarded && verified) useApp.getState().addFromLink(url);
+    const add = takeAddParam();
+    if (add && onboarded && verified) useApp.getState().addFromLink(add.url, add.page);
   }, [onboarded, verified]);
 
   // Gift ideas: have the first page (and the next) ready before the Ideas tab is opened.
@@ -156,31 +156,39 @@ function Screen({ route }: { route: Route }) {
 
 const ADD_KEY = 'melikee-add';
 
-/** The link in ?add= (moved to session storage so it survives sign-in), once. */
-function takeAddParam(): string | null {
+/**
+ * The link in ?add= (and what the extension read off that page, in ?page=),
+ * moved to session storage so it survives sign-in; handed out once.
+ */
+function takeAddParam(): { url: string; page?: string } | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   try {
     const q = new URLSearchParams(window.location.search);
     const fresh = q.get('add');
     if (fresh && /^https?:\/\//i.test(fresh)) {
-      window.sessionStorage.setItem(ADD_KEY, fresh);
+      const page = q.get('page')?.slice(0, 1500) || undefined;
+      window.sessionStorage.setItem(ADD_KEY, JSON.stringify({ url: fresh, page }));
       // The router writes its own copy of the address while it starts up, so
       // clear ?add= now and again once it has settled (a refresh mustn't re-add).
       const clean = () => {
         const u = new URL(window.location.href);
-        if (!u.searchParams.has('add')) return;
+        if (!u.searchParams.has('add') && !u.searchParams.has('page')) return;
         u.searchParams.delete('add');
+        u.searchParams.delete('page');
         window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
       };
       clean();
       [50, 400, 1500].forEach((ms) => setTimeout(clean, ms));
     }
-    const url = window.sessionStorage.getItem(ADD_KEY);
-    if (!url) return null;
+    const saved = window.sessionStorage.getItem(ADD_KEY);
+    if (!saved) return null;
     const s = useApp.getState();
     if (!s.onboarded || !s.phone) return null;
     window.sessionStorage.removeItem(ADD_KEY);
-    return url;
+    // Older builds stored the bare link.
+    if (!saved.startsWith('{')) return { url: saved };
+    const v = JSON.parse(saved) as { url?: unknown; page?: unknown };
+    return typeof v.url === 'string' ? { url: v.url, page: typeof v.page === 'string' ? v.page : undefined } : null;
   } catch {
     return null;
   }

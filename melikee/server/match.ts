@@ -177,7 +177,17 @@ function brief(req: FindRequest): string {
     case 'voice':
       return `Someone said what they want, transcribed as: "${req.query}". It may be misheard or casual. Work out which product they mean and find current listings. If it could be two different products, list both and say which is which in reason.`;
     case 'link':
-      return `Someone pasted this link: ${req.url}\nFetch it. If it is a product page, return that product (name, price, store and the image from the page) first, then other stores if you see them. If it is not a product page, set found to false.`;
+      return [
+        `Someone wants the product at this link: ${req.url}`,
+        req.hint
+          ? `Their browser has the page open and read this from it. Trust it over search results, which may show a different option or an old price:\n${req.hint}`
+          : '',
+        'Fetch the link. Some stores (Amazon especially) block fetching; then search by the product name or its ID in the link (an Amazon ASIN, a SKU) instead.',
+        'A product link points at one option. Return that exact option first: set color to the option this page is for (the colour, size or capacity selected on the page or named in its title), and list the other options you saw in variants with optionLabel. Then other stores if you see them.',
+        'If it is not a product page, set found to false.',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
     case 'alternates':
       return `Someone saved "${req.query}" but says it's the wrong product. Suggest the three closest real products they might have meant instead (other colours, models, or similar items), each with a current listing.`;
     case 'photo':
@@ -270,4 +280,35 @@ export function describeError(error: unknown): { code: MatchErrorCode; message: 
   if (error instanceof Anthropic.BadRequestError) return { code: 'upstream', message: `Bad request: ${error.message}` };
   if (error instanceof Anthropic.APIError) return { code: 'upstream', message: `API error ${error.status ?? ''}`.trim() };
   return { code: 'upstream', message: error instanceof Error ? error.message : 'Unknown error' };
+}
+
+/**
+ * A product link without its tracking: an Amazon product becomes just
+ * /dp/<ASIN> (keeping the option it points at), and ad/referral parameters
+ * (utm_*, ref, pd_rd_*, pf_rd_*, gclid…) go everywhere else. Shorter, steadier
+ * links fetch and cache better. Anything unparseable comes back unchanged.
+ */
+export function cleanLink(raw: string): string {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return raw;
+  }
+  if (/(^|\.)amazon\.[a-z.]+$/i.test(u.hostname)) {
+    const asin = u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i)?.[1];
+    if (asin) {
+      const keep = new URLSearchParams();
+      for (const k of ['th', 'psc']) {
+        const v = u.searchParams.get(k);
+        if (v) keep.set(k, v);
+      }
+      const q = keep.toString();
+      return `https://${u.hostname}/dp/${asin.toUpperCase()}${q ? `?${q}` : ''}`;
+    }
+  }
+  const drop = /^(utm_.*|ref|ref_|ref_src|pd_rd_.*|pf_rd_.*|_encoding|content-id|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|igshid|si|spm|scm|_ga|cmp|cid|clickid|irclickid|affid|tag)$/i;
+  for (const k of [...u.searchParams.keys()]) if (drop.test(k)) u.searchParams.delete(k);
+  u.hash = '';
+  return u.toString();
 }
