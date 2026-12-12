@@ -182,8 +182,16 @@ export function Camera() {
   // Holding the shutter is Say: switch on press-and-hold, search on release.
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holding = useRef(false);
+  // The finger that opened the camera from the dock's + can lift over this
+  // shutter; ignore it for a moment so it doesn't snap or start Say.
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, []);
+  const justOpened = () => Date.now() - openedAt.current < 500;
   const onPressIn = () => {
     holding.current = false;
+    if (justOpened()) return;
     holdTimer.current = setTimeout(() => {
       holding.current = true;
       if (native) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
@@ -196,6 +204,7 @@ export function Camera() {
     if (holding.current) stopListening();
   };
   const onShutter = () => {
+    if (justOpened()) return;
     if (holding.current) {
       holding.current = false;
       return;
