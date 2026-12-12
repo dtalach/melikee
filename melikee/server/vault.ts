@@ -18,7 +18,15 @@ import type { Rec, VaultList, VaultRequest, VaultResponse, VaultSettings } from 
 import { sha } from './auth';
 import { getStore } from './pages';
 
-type Stored<T> = { at: number; rev: number; del?: true; data?: T; photo?: true };
+/**
+ * `was`/`wasAt`: a deleted record keeps its last contents for TRASH_MS, never
+ * sent to devices, so a deletion by mistake (or a bug) can be undone with
+ * `undelete`.
+ */
+type Stored<T> = { at: number; rev: number; del?: true; data?: T; photo?: true; was?: T; wasAt?: number };
+
+/** How long a deleted shiny or list can still be brought back. */
+export const TRASH_MS = 30 * 86_400_000;
 
 const vaultKey = (k: string) => `vault:${k}`;
 const photoKey = (k: string) => `vaultph:${k}`;
@@ -83,10 +91,22 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
     ...(req.settings ? [['', { ...check<VaultSettings>(req.settings, now), id: 's' }, undefined] as [string, Rec<unknown>, undefined]] : []),
   ];
 
+  let rev0 = 0;
   const writes: Record<string, Stored<unknown>> = {};
+  // Undo deletions made since a moment (Settings → Recently deleted, or support).
+  const since = typeof req.undelete?.since === 'number' ? Math.max(req.undelete.since, now - TRASH_MS) : null;
+  let undeleted = 0;
+  if (since != null) {
+    for (const [field, cur] of Object.entries(all)) {
+      if (!cur.del || !cur.was || (cur.wasAt ?? 0) < since) continue;
+      if (!rev0) rev0 = await s.counter(revKey(key));
+      writes[field] = { at: now, rev: rev0, data: cur.was, ...(cur.photo ? { photo: true } : {}) };
+      undeleted++;
+    }
+  }
   const photos: Record<string, string> = {};
   const dropPhotos: string[] = [];
-  let rev = 0;
+  let rev = rev0;
   for (const [prefix, rec, photo] of incoming) {
     const field = prefix ? `${prefix}${rec.id}` : 's';
     const cur = all[field];
@@ -94,15 +114,17 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
     if (rec.data && JSON.stringify(rec.data).length > LIMITS.recordBytes) throw new VaultError('too_big', 'One of these is too big to save.');
     if (!rev) rev = await s.counter(revKey(key));
     const keepPhoto = prefix === 'i:' && !rec.del && photo != null;
-    writes[field] = { at: rec.at, rev, ...(rec.del ? { del: true } : { data: rec.data }), ...(keepPhoto ? { photo: true } : {}) };
+    // Deleting keeps the last contents (and photo) in the trash for a while.
+    const trash = rec.del ? (cur && !cur.del && cur.data ? { was: cur.data, wasAt: now } : cur?.was && (cur.wasAt ?? 0) > now - TRASH_MS ? { was: cur.was, wasAt: cur.wasAt } : {}) : {};
+    writes[field] = { at: rec.at, rev, ...(rec.del ? { del: true } : { data: rec.data }), ...(keepPhoto || (rec.del && cur?.photo) ? { photo: true } : {}), ...trash };
     if (prefix === 'i:') {
       if (photo) photos[rec.id] = photo;
-      else if (cur?.photo) dropPhotos.push(rec.id);
+      else if (cur?.photo && !rec.del) dropPhotos.push(rec.id);
     }
   }
 
   // Size caps count live records only; tombstones are cheap.
-  const merged = { ...all, ...writes };
+  const merged: Record<string, Stored<unknown>> = { ...all, ...writes };
   const live = (p: string) => Object.entries(merged).filter(([f, r]) => f.startsWith(p) && !r.del).length;
   if (live('l:') > LIMITS.lists || live('i:') > LIMITS.items) throw new VaultError('too_big', 'That’s more than one account can keep.');
 
@@ -137,6 +159,7 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
     ok: true,
     rev: current,
     empty,
+    ...(since != null ? { undeleted } : {}),
     lists: changed.filter(([f]) => f.startsWith('l:')).map(([f, r]) => out<VaultList>(f, r)),
     items: changed
       .filter(([f]) => f.startsWith('i:'))

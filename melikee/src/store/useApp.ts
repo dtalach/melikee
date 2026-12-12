@@ -974,7 +974,11 @@ export const useApp = create<AppState>()(
           patch.profile = { ...(patch.profile ?? s0.profile), handle: r.handle, name: r.page?.name || s0.profile.name, sizes: r.page?.sizes ?? s0.profile.sizes };
           patch.publishedHandle = r.handle;
         }
-        const shared = r.kind === 'restored' ? (r.page?.lists ?? []) : [];
+        // Only a device with nothing of its own shows the page's copy first. A
+        // device that already has shinies keeps every one of them: the backup
+        // restore below merges the rest in. (Replacing them here once read as
+        // deleting them, and the backup deleted them for good.)
+        const shared = r.kind === 'restored' && !s0.items.length ? (r.page?.lists ?? []) : [];
         if (shared.length) {
           // Bring back the lists this account had shared: replace any local list with
           // the same id, and give their shinies fresh ids so nothing collides.
