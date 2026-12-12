@@ -4,7 +4,7 @@
  */
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState, BackHandler, View } from 'react-native';
+import { AppState, BackHandler, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Camera } from '@/screens/Camera';
@@ -58,6 +58,13 @@ export function Shell() {
       clearInterval(every);
       sub.remove();
     };
+  }, [onboarded, verified]);
+
+  // melikee.app/?add=<url> (the Chrome extension): add that link. Kept until
+  // the person is signed in, then opened in the found sheet.
+  useEffect(() => {
+    const url = takeAddParam();
+    if (url && onboarded && verified) useApp.getState().addFromLink(url);
   }, [onboarded, verified]);
 
   // Gift ideas: have the first page (and the next) ready before the Ideas tab is opened.
@@ -144,5 +151,37 @@ function Screen({ route }: { route: Route }) {
       return <GifterPage listId={route.listId} preview />;
     default:
       return <Home />;
+  }
+}
+
+const ADD_KEY = 'melikee-add';
+
+/** The link in ?add= (moved to session storage so it survives sign-in), once. */
+function takeAddParam(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const fresh = q.get('add');
+    if (fresh && /^https?:\/\//i.test(fresh)) {
+      window.sessionStorage.setItem(ADD_KEY, fresh);
+      // The router writes its own copy of the address while it starts up, so
+      // clear ?add= now and again once it has settled (a refresh mustn't re-add).
+      const clean = () => {
+        const u = new URL(window.location.href);
+        if (!u.searchParams.has('add')) return;
+        u.searchParams.delete('add');
+        window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+      };
+      clean();
+      [50, 400, 1500].forEach((ms) => setTimeout(clean, ms));
+    }
+    const url = window.sessionStorage.getItem(ADD_KEY);
+    if (!url) return null;
+    const s = useApp.getState();
+    if (!s.onboarded || !s.phone) return null;
+    window.sessionStorage.removeItem(ADD_KEY);
+    return url;
+  } catch {
+    return null;
   }
 }

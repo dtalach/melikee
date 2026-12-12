@@ -62,6 +62,8 @@ const NOTES: Record<CaptureInput['source'], string> = {
 };
 
 export type Capture = {
+  /** Adding a link from outside (the Chrome extension): the found sheet without the camera behind it. */
+  noLens?: boolean;
   phase: CapturePhase;
   mode: CaptureMode;
   match: Match | null;
@@ -230,7 +232,9 @@ type Actions = {
   showToast: (msg: string) => void;
 
   // capture
-  openCamera: (opts?: { mode?: CaptureMode; dest?: string }) => void;
+  openCamera: (opts?: { mode?: CaptureMode; dest?: string; noLens?: boolean }) => void;
+  /** Add a product link from outside the app (melikee.app/?add=<url>, used by the Chrome extension). */
+  addFromLink: (url: string) => void;
   closeCamera: () => void;
   setCapture: (patch: Partial<Capture>) => void;
   runCapture: (input: CaptureInput) => Promise<void>;
@@ -408,7 +412,7 @@ export const useApp = create<AppState>()(
         const top = s.stack[s.stack.length - 1];
         const from = top.name === 'camera' ? s.capture.from : top;
         set({
-          capture: { ...idleCapture, mode: opts?.mode ?? s.capture.mode, from },
+          capture: { ...idleCapture, mode: opts?.mode ?? s.capture.mode, from, noLens: opts?.noLens },
           lastList: opts?.dest ?? s.lastList,
           stack: top.name === 'camera' ? s.stack : [...s.stack, { name: 'camera' }],
           sheet: null,
@@ -428,12 +432,16 @@ export const useApp = create<AppState>()(
         clearTimers();
         captureRun++;
         const c = get().capture;
-        if (c.fixItem != null) {
-          // Came from the item's "Wrong product?" — go straight back to it.
+        if (c.fixItem != null || c.noLens) {
+          // Came from the item's "Wrong product?" (or a link from outside, with no camera to go back to): straight back.
           get().closeCamera();
           return;
         }
         set({ capture: { ...idleCapture, mode: c.mode, from: c.from } });
+      },
+      addFromLink: (url) => {
+        get().openCamera({ noLens: true });
+        void get().runCapture({ source: 'link', url });
       },
       runCapture: async (input) => {
         clearTimers();
