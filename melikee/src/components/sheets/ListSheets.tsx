@@ -11,7 +11,7 @@ import type { LinkExpiry, Vis } from '@/store/types';
 import { brand, font, listColors, palette } from '@/theme/tokens';
 import { Chevron, LinkIcon, Lock, People } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
-import { ChipButton, Field, GhostButton, LimeButton, LimeFill, OptionPill, Radio, SectionLabel, Select, SheetTitle, T, Tap, ToggleRow, noOutline } from '@/ui/primitives';
+import { Avatar, ChipButton, Field, GhostButton, LimeButton, LimeFill, OptionPill, Radio, SectionLabel, Select, SheetTitle, T, Tap, ToggleRow, noOutline } from '@/ui/primitives';
 
 /** "Write one for me" — the prototype's line, without assuming an age. */
 const NOTE_IDEA = "Hello all, my birthday's coming up! Your company is all I ask — but if you need ideas, here they are";
@@ -269,6 +269,52 @@ export function NewListSheet() {
   );
 }
 
+/** A private list of gift ideas for someone: one of your friends, or anyone by name. */
+export function NewForSheet() {
+  const s = useApp((st) => st);
+  const [name, setName] = useState('');
+  const taken = new Set(s.lists.filter((l) => l.forPerson?.friendId && !l.archived).map((l) => l.forPerson!.friendId));
+  const friends = s.friends.filter((f) => !taken.has(f.id));
+
+  const open = (id: string, who: string) => {
+    s.closeSheet();
+    s.setListsSide('others');
+    s.go({ name: 'list', id });
+    s.showToast(`Ideas for ${who} — only you can see them`);
+  };
+
+  return (
+    <>
+      <SheetTitle sub="Private: only you see these lists, and the person never does.">Gift ideas for…</SheetTitle>
+      {friends.length ? (
+        <>
+          <SectionLabel>Your friends</SectionLabel>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {friends.map((f) => (
+              <Tap
+                key={f.id}
+                onPress={() => open(s.createForList({ name: f.name, friendId: f.id }), f.name)}
+                accessibilityLabel={`Gift ideas for ${f.name}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 6, paddingRight: 14, borderRadius: 999, backgroundColor: palette.inset }}
+              >
+                <Avatar initial={f.initial} size={28} fontSize={12} />
+                <T size={14}>{f.name}</T>
+              </Tap>
+            ))}
+          </View>
+          <SectionLabel style={{ marginTop: 6 }}>Or someone else</SectionLabel>
+        </>
+      ) : null}
+      <Field value={name} onChangeText={setName} placeholder="Name — e.g. Mom, Grandpa, Ms. Lee" maxLength={40} accessibilityLabel="Who it's for" />
+      <LimeButton
+        label={name.trim() ? `Start ideas for ${name.trim()}` : 'Start ideas'}
+        disabled={!name.trim()}
+        onPress={() => open(s.createForList({ name: name.trim() }), name.trim())}
+      />
+    </>
+  );
+}
+
 export function ListSettingsSheet({ listId }: { listId: string }) {
   const s = useApp((st) => st);
   const list = listById(s, listId);
@@ -281,7 +327,12 @@ export function ListSettingsSheet({ listId }: { listId: string }) {
     <>
       <SheetTitle>List settings</SheetTitle>
       <SectionLabel>NAME</SectionLabel>
-      <Field value={list.name} onChangeText={(v) => s.updateList(list.id, { name: v })} accessibilityLabel="List name" />
+      <Field value={list.name} onChangeText={(v) => s.updateList(list.id, list.forPerson ? { name: v, forPerson: { ...list.forPerson, name: v } } : { name: v })} accessibilityLabel="List name" />
+      {list.forPerson ? (
+        <T size={13} color={palette.muted} style={{ lineHeight: 19 }}>
+          Gift ideas for {list.forPerson.name}. Private: only you see this list, and it never appears on your page or in anyone’s Feed.
+        </T>
+      ) : (
       <Tap onPress={() => s.openSheet({ type: 'vis', listId: list.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.inset, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13 }}>
         <View style={{ flex: 1 }}>
           <T size={13} w={700}>
@@ -293,6 +344,7 @@ export function ListSettingsSheet({ listId }: { listId: string }) {
         </View>
         <Chevron dir="right" size={14} color={palette.muted} />
       </Tap>
+      )}
       {list.isBirthday ? (
         <Tap onPress={() => s.openSheet({ type: 'bday' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.inset, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13 }}>
           <T size={13} w={700} style={{ flex: 1 }}>
@@ -353,6 +405,9 @@ export function ListSettingsSheet({ listId }: { listId: string }) {
   );
 }
 
+/** A list's display name: "For Mom" for gift ideas for someone else. */
+const nameOf = (l: { name: string; forPerson?: { name: string } }) => (l.forPerson ? `For ${l.forPerson.name}` : l.name);
+
 /** How far a list reaches, so a move can tell whether it widened who sees a shiny. */
 const REACH: Record<Vis, number> = { me: 0, friends: 1, invite: 2 };
 
@@ -398,7 +453,7 @@ export function MoveSheet({ ids }: { ids: number[] }) {
               key={l.id}
               onPress={() => move(l.id)}
               accessibilityRole="button"
-              accessibilityLabel={here ? `${l.name}, already here` : `Move to ${l.name}, ${visSummary(s, l)}`}
+              accessibilityLabel={here ? `${nameOf(l)}, already here` : `Move to ${nameOf(l)}, ${visSummary(s, l)}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderTopWidth: 1, borderTopColor: palette.vio33 }}
             >
               <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: palette.inset, alignItems: 'center', justifyContent: 'center' }}>
@@ -406,7 +461,7 @@ export function MoveSheet({ ids }: { ids: number[] }) {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T size={15} numberOfLines={1}>
-                  {l.name}
+                  {nameOf(l)}
                 </T>
                 <T size={13} color={palette.muted} numberOfLines={1}>
                   {visSummary(s, l)}

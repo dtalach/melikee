@@ -458,10 +458,13 @@ function ShotDim() {
 /** The found sheet: photo, name, price and a few spec rows, then "Want it". */
 function FoundSheet() {
   const c = useApp((s) => s.capture);
-  const lastList = useApp((s) => s.lastList);
-  const dest = useApp((s) => listById(s, s.lastList));
+  // This add's list: a one-off "For" list if one was picked, else your own last-used list.
+  const destId = useApp((s) => s.capture.dest ?? s.lastList);
+  const dest = useApp((s) => listById(s, s.capture.dest ?? s.lastList));
   const allLists = useApp((s) => s.lists);
-  const lists = allLists.filter((l) => !l.archived);
+  const lists = allLists.filter((l) => !l.archived && !l.forPerson);
+  const others = allLists.filter((l) => !l.archived && !!l.forPerson);
+  const destLabel = dest.forPerson ? `For ${dest.forPerson.name}` : dest.name;
   const dupe = useApp((s) => (c.match ? s.items.find((i) => i.name === c.match!.name && !i.pending) : undefined));
   const dupeList = useApp((s) => (dupe ? listById(s, dupe.list).name : ''));
   const set = useApp((s) => s.setCapture);
@@ -620,27 +623,40 @@ function FoundSheet() {
               {row(
                 'Add to',
                 <T size={14}>
-                  {dest.name} <T size={11} color={palette.muted}>▾</T>
+                  {destLabel} <T size={11} color={palette.muted}>▾</T>
                 </T>,
                 () => set({ destOpen: !c.destOpen }),
-                `Add to ${dest.name}`,
+                `Add to ${destLabel}`,
               )}
               {c.destOpen ? (
                 <View style={{ paddingBottom: 8 }}>
-                  {lists.map((l) => (
-                    <Tap
-                      key={l.id}
-                      onPress={() => {
-                        useApp.setState({ lastList: l.id });
-                        set({ destOpen: false });
-                      }}
-                      style={{ minHeight: 40, justifyContent: 'center', alignItems: 'flex-end' }}
-                    >
-                      <T size={14} w={l.id === lastList ? 500 : 400} color={l.id === lastList ? palette.text : palette.soft}>
-                        {l.id === lastList ? `✓ ${l.name}` : l.name}
-                      </T>
-                    </Tap>
-                  ))}
+                  {[...lists, ...others].map((l, n) => {
+                    const on = l.id === destId;
+                    const label = l.forPerson ? `For ${l.forPerson.name}` : l.name;
+                    return (
+                      <View key={l.id}>
+                        {l.forPerson && n === lists.length ? (
+                          <SectionLabel style={{ alignSelf: 'flex-end', marginTop: 8, marginBottom: 2 }}>Gift ideas for others</SectionLabel>
+                        ) : null}
+                        <Tap
+                          onPress={() => {
+                            // Your own list becomes the one used last; a "For" list is for this add only.
+                            if (l.forPerson) set({ dest: l.id, destOpen: false });
+                            else {
+                              useApp.setState({ lastList: l.id });
+                              set({ dest: undefined, destOpen: false });
+                            }
+                          }}
+                          accessibilityLabel={label}
+                          style={{ minHeight: 40, justifyContent: 'center', alignItems: 'flex-end' }}
+                        >
+                          <T size={14} w={on ? 500 : 400} color={on ? palette.text : palette.soft}>
+                            {on ? `✓ ${label}` : label}
+                          </T>
+                        </Tap>
+                      </View>
+                    );
+                  })}
                 </View>
               ) : null}
               {row('Really want', <Toggle on={c.star} />, () => set({ star: !c.star }), 'Really want')}

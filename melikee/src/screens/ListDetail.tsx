@@ -6,6 +6,7 @@ import { priceValue } from '@/lib/match';
 import { listById, useApp, visSummary } from '@/store/useApp';
 import type { Item } from '@/store/types';
 import { brand, palette } from '@/theme/tokens';
+import { Lock } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
 import { BackHeader, GhostButton, LimeButton, OptionPill, PhotoBox, T, Tap, TextLink } from '@/ui/primitives';
 import { VisIcon } from './shared';
@@ -40,6 +41,15 @@ export function SortRow({ by, onPick, note }: { by: SortKey; onPick: (k: SortKey
 export function ListDetail({ id }: { id: string }) {
   const s = useApp((st) => st);
   const list = listById(s, id);
+  // Gift ideas for someone else: private, titled "For <name>", linked to their wishlist when they're a friend.
+  const who = list.forPerson;
+  const whoFriend = who?.friendId ? s.friends.find((f) => f.id === who.friendId) : undefined;
+  const openTheirs = () => {
+    const theirs = s.friendLists.filter((l) => l.friendId === whoFriend?.id);
+    const pick = theirs.find((l) => l.isBirthday) ?? theirs[0];
+    if (pick) s.go({ name: 'friendList', id: pick.id });
+    else s.showToast(`${whoFriend?.name ?? 'They'} hasn’t shared a list with you yet`);
+  };
   const insets = useSafeAreaInsets();
   const [by, setBy] = useState<SortKey>('star');
 
@@ -80,9 +90,18 @@ export function ListDetail({ id }: { id: string }) {
     <Appear style={{ flex: 1 }}>
       <View style={{ paddingTop: 14, paddingHorizontal: 22, paddingBottom: 12 }}>
         <BackHeader
-          title={selecting ? (picked.size ? `${picked.size} selected` : 'Pick shinies') : list.name}
+          title={selecting ? (picked.size ? `${picked.size} selected` : 'Pick shinies') : who ? `For ${who.name}` : list.name}
           onBack={selecting ? done : s.back}
           sub={
+            who ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, flexWrap: 'wrap' }}>
+                <Lock size={12} color={palette.muted} />
+                <T size={13} color={palette.muted}>
+                  Only you see this{whoFriend ? ' · ' : ''}
+                </T>
+                {whoFriend ? <TextLink label={`${whoFriend.name}’s wishlist`} size={13} color={palette.muted} style={{ minHeight: 32 }} onPress={openTheirs} /> : null}
+              </View>
+            ) : (
             <Tap
               onPress={() => s.openSheet({ type: 'vis', listId: list.id })}
               accessibilityLabel="Who sees this list"
@@ -94,6 +113,7 @@ export function ListDetail({ id }: { id: string }) {
               </T>
 
             </Tap>
+            )
           }
           right={
             selecting ? (
@@ -125,7 +145,7 @@ export function ListDetail({ id }: { id: string }) {
             +
           </T>
           <T size={13} color={palette.soft} style={{ textAlign: 'center', paddingHorizontal: 8 }}>
-            Add to {list.name}
+            {who ? `Add an idea for ${who.name}` : `Add to ${list.name}`}
           </T>
         </Tap>
         )}

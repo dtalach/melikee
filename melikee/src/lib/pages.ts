@@ -33,7 +33,8 @@ export function expiresAt(l: WishList, birthday: Profile['birthday']): number | 
 /** What gets published: Friends + link lists, and Friends lists (for friends only). Never private ones. */
 export function publicLists(lists: WishList[], items: Item[], birthday: Profile['birthday']): PublicList[] {
   return lists
-    .filter((l) => (l.vis === 'invite' || l.vis === 'friends') && !l.archived)
+    // Never a "For" list (gift ideas for someone else), whatever its vis says.
+    .filter((l) => (l.vis === 'invite' || l.vis === 'friends') && !l.archived && !l.forPerson)
     .map((l) => ({
       id: l.id,
       friendsOnly: l.vis === 'friends' || undefined,

@@ -72,11 +72,18 @@ export function ItemDetail({ id }: { id: number }) {
               another list" — so the move sits right beside it, rather than the
               name quietly opening who-sees-it instead. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Tap onPress={() => openSheet({ type: 'vis', listId: list.id })} accessibilityLabel={`${list.name}, ${visWord(list.vis)}. Change who sees it`} style={{ minHeight: 32, justifyContent: 'center', flexShrink: 1 }}>
-              <SectionLabel>
-                {list.name} · {visWord(list.vis)}
-              </SectionLabel>
-            </Tap>
+            {list.forPerson ? (
+              // Ideas for someone else: private by design, nothing to change.
+              <View style={{ minHeight: 32, justifyContent: 'center', flexShrink: 1 }}>
+                <SectionLabel>For {list.forPerson.name} · only you</SectionLabel>
+              </View>
+            ) : (
+              <Tap onPress={() => openSheet({ type: 'vis', listId: list.id })} accessibilityLabel={`${list.name}, ${visWord(list.vis)}. Change who sees it`} style={{ minHeight: 32, justifyContent: 'center', flexShrink: 1 }}>
+                <SectionLabel>
+                  {list.name} · {visWord(list.vis)}
+                </SectionLabel>
+              </Tap>
+            )}
             <TextLink label="Move" size={13} onPress={() => openSheet({ type: 'move', ids: [item.id] })} accessibilityLabel={`Move to another list`} style={{ minHeight: 32, justifyContent: 'center' }} />
           </View>
           <T size={26} w={300} style={{ letterSpacing: -0.6, lineHeight: 32 }}>
@@ -163,8 +170,9 @@ export function ItemDetail({ id }: { id: number }) {
           )}
 
 
-          <SectionLabel style={{ marginBottom: -10, marginTop: 10 }}>For gifters</SectionLabel>
+          <SectionLabel style={{ marginBottom: -10, marginTop: 10 }}>{list.forPerson ? 'Your notes' : 'For gifters'}</SectionLabel>
           <View>
+            {list.forPerson ? null : (
             <Tap onPress={() => updateItem(item.id, { star: !item.star })} accessibilityRole="switch" accessibilityState={{ checked: !!item.star }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: 1, borderTopColor: palette.vio33 }}>
               <View style={{ flex: 1 }}>
                 <T size={14}>Really want this</T>
@@ -174,6 +182,7 @@ export function ItemDetail({ id }: { id: number }) {
               </View>
               <Toggle on={!!item.star} />
             </Tap>
+            )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: palette.vio33 }}>
               <SectionLabel style={{ width: 112 }}>Size / color</SectionLabel>
               <Field value={item.size ?? ''} onChangeText={(v) => updateItem(item.id, { size: v })} placeholder="e.g. 8.5, black" style={{ flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 12 }} />
