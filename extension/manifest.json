@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "MeLikee",
+  "version": "0.1.0",
+  "description": "Add the page you're on, or any link, to your MeLikee wishlist.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Add this page to MeLikee",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["contextMenus"]
+}

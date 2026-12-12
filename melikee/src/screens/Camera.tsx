@@ -57,6 +57,7 @@ export function Camera() {
     let on = true;
     (async () => {
       try {
+        if (useApp.getState().capture.noLens) return;
         if (!(await Clipboard.hasStringAsync())) return;
         const text = (await Clipboard.getStringAsync()).trim();
         if (on && /^https?:\/\/\S+$/i.test(text)) setClip(text);
@@ -223,7 +224,7 @@ export function Camera() {
   return (
     <View style={{ flex: 1, backgroundColor: brand.camBottom, overflow: 'hidden' }} {...pan.panHandlers}>
       <RadialGround inner={brand.camTop} outer={brand.camBottom} cy="35%" rx="70%" ry="65%" />
-      {live && !denied ? (
+      {live && !denied && !c.noLens ? (
         <CameraView
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
