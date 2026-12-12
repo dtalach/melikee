@@ -45,8 +45,10 @@ export type VaultRequest = {
   settings?: Rec<VaultSettings>;
   /** Photos to fetch, by shiny id (those that came back `photoLater`). */
   photos?: string[];
-  /** Bring back what was deleted at or after `since` (ms; the trash keeps 30 days). */
-  undelete?: { since: number };
+  /** Bring back deleted things: these shiny / list ids, and/or everything deleted at or after `since` (ms). */
+  undelete?: { since?: number; items?: string[]; lists?: string[] };
+  /** Also return Recently deleted (`trash`). */
+  trash?: boolean;
 };
 
 export type VaultResponse =
@@ -64,5 +66,7 @@ export type VaultResponse =
       photos?: Record<string, string>;
       /** With `undelete`: how many records came back. */
       undeleted?: number;
+      /** With `trash`: deleted shinies and lists that can come back, newest first. */
+      trash?: { kind: 'item' | 'list'; id: string; wasAt: number; data: Item | VaultList }[];
     }
   | { ok: false; code: 'not_configured' | 'signed_out' | 'bad_request' | 'too_big' | 'upstream'; message: string };

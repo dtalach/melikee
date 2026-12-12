@@ -19,6 +19,7 @@ import { Me } from '@/screens/Me';
 import { Notifications } from '@/screens/Notifications';
 import { Onboarding } from '@/screens/Onboarding';
 import { Settings } from '@/screens/Settings';
+import { Trash } from '@/screens/Trash';
 import { backfillImages, useApp, warmIdeas } from '@/store/useApp';
 import type { Route } from '@/store/types';
 import { palette } from '@/theme/tokens';
@@ -147,6 +148,8 @@ function Screen({ route }: { route: Route }) {
       return <Settings />;
     case 'notifs':
       return <Notifications />;
+    case 'trash':
+      return <Trash />;
     case 'gifter':
       return <GifterPage listId={route.listId} preview />;
     default:
