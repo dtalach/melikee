@@ -6,7 +6,7 @@
 import type { MatchRequest } from '../src/lib/matchContract';
 import { cached, cacheKey, DAY } from '../server/cache';
 import { findImage } from '../server/image';
-import { describeError, findListings, isConfigured, readPhoto } from '../server/match';
+import { describeError, findListings, isConfigured, readPhoto, cleanLink } from '../server/match';
 
 type Req = { method?: string; body?: unknown };
 type Res = {
@@ -46,7 +46,8 @@ export default async function handler(req: Req, res: Res) {
       return res.status(200).json({ ok: true, image });
     }
     // Same search, same answer for a day. Thorough (background) searches aren't cached: they exist to look again.
-    const f = body!;
+    // Links lose their tracking (one product, one cache entry); the page notes a browser read are kept short.
+    const f = body!.source === 'link' && body!.url ? { ...body!, url: cleanLink(body!.url), hint: body!.hint?.slice(0, 900) } : body!;
     const out = f.thorough
       ? await findListings(f)
       : await cached(cacheKey('find', { s: f.source, q: f.query, h: f.hint, u: f.upc, l: f.url }), DAY, (v) => v.found, () => findListings(f));
@@ -72,7 +73,7 @@ function validate(b: MatchRequest | null): { status: number; code: 'bad_request'
     if (b.source === 'barcode' && !/^\d{6,14}$/.test(b.upc ?? '')) return { status: 400, code: 'bad_request', message: 'barcode needs upc digits.' };
     if (b.source === 'link' && !/^https?:\/\/\S+$/i.test(b.url ?? '')) return { status: 400, code: 'bad_request', message: 'link needs an http(s) url.' };
     if (b.source !== 'barcode' && b.source !== 'link' && !text(b.query)) return { status: 400, code: 'bad_request', message: 'find needs a query.' };
-    if (b.hint != null && typeof b.hint !== 'string') return { status: 400, code: 'bad_request', message: 'hint must be text.' };
+    if (b.hint != null && (typeof b.hint !== 'string' || b.hint.length > 2000)) return { status: 400, code: 'bad_request', message: 'hint must be short text.' };
     return null;
   }
   if (b.mode === 'image') {
