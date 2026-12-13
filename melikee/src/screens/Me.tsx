@@ -11,6 +11,7 @@ import { Appear } from '@/ui/motion';
 import { Avatar, Card, GhostButton, LimeFill, SectionLabel, T, Tap } from '@/ui/primitives';
 import { QrStub } from './Friends';
 import { boardDecor, coverShots, MiniBoard } from './shared';
+import { useGrid } from '@/ui/layout';
 
 /** "today", "tomorrow", "in 12 days". */
 function dayWord(n: number) {
@@ -18,6 +19,7 @@ function dayWord(n: number) {
 }
 
 export function Me() {
+  const grid = useGrid(3, 20);
   const s = useApp((st) => st);
   const lists = visibleLists(s);
   const shared = lists.filter((l) => l.vis !== 'me');
@@ -76,14 +78,14 @@ export function Me() {
         </View>
 
         <SectionLabel>WHAT FRIENDS SEE</SectionLabel>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 }}>
+        <View style={[{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 }, grid?.row]}>
           {shared.map((l) => {
             const its = s.items.filter((i) => i.list === l.id);
             const f = friendsWithAccess(s, l.id).length;
             return (
               <MiniBoard
                 key={l.id}
-                width="48%"
+                width={grid?.w ?? '48%'}
                 shots={coverShots(its)}
                 accent={listAccent(l)}
                 name={l.name}

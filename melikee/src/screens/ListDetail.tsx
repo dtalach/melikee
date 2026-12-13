@@ -10,6 +10,7 @@ import { Lock } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
 import { BackHeader, GhostButton, LimeButton, OptionPill, PhotoBox, T, Tap, TextLink } from '@/ui/primitives';
 import { VisIcon } from './shared';
+import { useGrid } from '@/ui/layout';
 
 export type SortKey = 'star' | 'new' | 'price';
 export const SORTS: [SortKey, string][] = [
@@ -39,6 +40,7 @@ export function SortRow({ by, onPick, note }: { by: SortKey; onPick: (k: SortKey
 }
 
 export function ListDetail({ id }: { id: string }) {
+  const grid = useGrid(4, 20);
   const s = useApp((st) => st);
   const list = listById(s, id);
   // Gift ideas for someone else: private, titled "For <name>", linked to their wishlist when they're a friend.
@@ -135,11 +137,11 @@ export function ListDetail({ id }: { id: string }) {
         />
       </View>
       <SortRow by={by} onPick={setBy} note="★ = really want" />
-      <ScrollView contentContainerStyle={{ paddingTop: 2, paddingHorizontal: 22, paddingBottom: 110, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }}>
+      <ScrollView contentContainerStyle={[{ paddingTop: 2, paddingHorizontal: 22, paddingBottom: 110, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }, grid?.row, grid && { rowGap: 28 }]}>
         {selecting ? null : (
         <Tap
           onPress={() => s.openCamera({ dest: list.id })}
-          style={{ width: '47.5%', aspectRatio: 1, alignSelf: 'flex-start', backgroundColor: palette.inset, borderRadius: 6, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+          style={{ width: grid?.w ?? '47.5%', aspectRatio: 1, alignSelf: 'flex-start', backgroundColor: palette.inset, borderRadius: 6, alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
           <T size={28} w={300} color={palette.text} style={{ lineHeight: 30 }}>
             +
@@ -160,7 +162,7 @@ export function ListDetail({ id }: { id: string }) {
             accessibilityRole={selecting ? 'checkbox' : 'button'}
             accessibilityState={selecting ? { checked: on } : undefined}
             accessibilityHint={selecting ? undefined : 'Press and hold to select several'}
-            style={{ width: '47.5%', gap: 8 }}
+            style={{ width: grid?.w ?? '47.5%', gap: 8 }}
           >
             <View style={{ borderRadius: 6, overflow: 'hidden', borderWidth: 2, borderColor: on || it.id === justAdded ? palette.text : 'transparent' }}>
               <PhotoBox uri={it.image} fallback={it.photo} fit={it.pending ? 'cover' : 'contain'} light style={{ aspectRatio: 1 }} />

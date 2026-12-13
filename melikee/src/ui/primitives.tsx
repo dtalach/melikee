@@ -24,6 +24,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { brand, font, palette, paper, type Weight } from '@/theme/tokens';
 import { Chevron } from './icons';
+import { useWide } from './layout';
 import { SlideUp } from './motion';
 
 // ——— text ———
@@ -477,6 +478,31 @@ export function BackHeader({ title, onBack, right, sub }: { title: string; onBac
 
 /** The scrim + rounded panel every bottom sheet sits in. */
 export function SheetFrame({ children, onClose, gap = 12, border = palette.vio44, bottom = 34 }: { children: ReactNode; onClose: () => void; gap?: number; border?: string; bottom?: number }) {
+  const wide = useWide();
+  if (wide) {
+    // Big screens: a dialog in the middle, not a sheet from the bottom edge.
+    return (
+      <View style={[StyleSheet.absoluteFill, { zIndex: 9, alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+        <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} />
+        <SlideUp style={{ width: '100%', maxWidth: 480, maxHeight: '90%' }}>
+          <View
+            style={{
+              backgroundColor: palette.card,
+              borderRadius: 20,
+              paddingTop: 26,
+              paddingHorizontal: 28,
+              paddingBottom: 28,
+              gap: Math.max(gap, 14),
+              boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
+              maxHeight: '100%',
+            }}
+          >
+            {children}
+          </View>
+        </SlideUp>
+      </View>
+    );
+  }
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 9 }]}>
       <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} />

@@ -9,6 +9,7 @@ import { Linking, ScrollView, View } from 'react-native';
 import { listById, useApp, visWord } from '@/store/useApp';
 import { brand, palette } from '@/theme/tokens';
 import { Chevron, Share, Sparkle } from '@/ui/icons';
+import { useWide } from '@/ui/layout';
 import { Appear, Spin } from '@/ui/motion';
 import { Card, Field, LimeButton, PhotoBox, SectionLabel, T, Tap, TextLink, Toggle } from '@/ui/primitives';
 
@@ -16,6 +17,7 @@ import { Card, Field, LimeButton, PhotoBox, SectionLabel, T, Tap, TextLink, Togg
 const photoButton = { position: 'absolute' as const, top: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center' as const, justifyContent: 'center' as const, boxShadow: '0 1px 4px rgba(0,0,0,0.12)' };
 
 export function ItemDetail({ id }: { id: number }) {
+  const wide = useWide();
   const item = useApp((s) => s.items.find((i) => i.id === id));
   const list = useApp((s) => (item ? listById(s, item.list) : undefined));
   const back = useApp((s) => s.back);
@@ -54,7 +56,9 @@ export function ItemDetail({ id }: { id: number }) {
 
   return (
     <Appear style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <ScrollView contentContainerStyle={[{ paddingBottom: 110 }, wide && { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 16, paddingBottom: 48 }]}>
+        {/* Big screens: the photo on the left, everything about it on the right. */}
+        <View style={wide ? { width: '48%' } : undefined}>
         <View style={{ marginTop: 8, marginHorizontal: 22, borderRadius: 6, overflow: 'hidden' }}>
           <PhotoBox uri={item.image} fallback={item.photo} label="no photo yet" fit={item.pending ? 'cover' : 'contain'} light style={{ aspectRatio: 1 }} />
           <Tap onPress={back} accessibilityLabel="Back" style={[photoButton, { left: 12 }]}>
@@ -66,8 +70,10 @@ export function ItemDetail({ id }: { id: number }) {
             </Tap>
           ) : null}
         </View>
+        </View>
 
-        <View style={{ paddingTop: 20, paddingHorizontal: 22, gap: 6 }}>
+        <View style={wide ? { flex: 1, paddingTop: 8 } : undefined}>
+        <View style={{ paddingTop: wide ? 0 : 20, paddingHorizontal: 22, gap: 6 }}>
           {/* The list's name is the obvious place to look for "put this on
               another list" — so the move sits right beside it, rather than the
               name quietly opening who-sees-it instead. */}
@@ -221,6 +227,7 @@ export function ItemDetail({ id }: { id: number }) {
           <T size={12} color={palette.muted} style={{ textAlign: 'center', marginTop: -10 }}>
             added {item.added}
           </T>
+        </View>
         </View>
       </ScrollView>
     </Appear>

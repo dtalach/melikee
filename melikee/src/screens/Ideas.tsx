@@ -14,6 +14,7 @@ import { palette } from '@/theme/tokens';
 import { Close } from '@/ui/icons';
 import { Appear, Pulse } from '@/ui/motion';
 import { PhotoBox, T, Tap, TextLink } from '@/ui/primitives';
+import { useGrid } from '@/ui/layout';
 
 const BUDGETS: [Budget, string][] = [
   ['any', 'Any price'],
@@ -24,6 +25,7 @@ const BUDGETS: [Budget, string][] = [
 ];
 
 export function Ideas() {
+  const grid = useGrid(4, 20);
   const ideas = useApp((s) => s.ideas);
   const loading = useApp((s) => s.ideasLoading);
   const error = useApp((s) => s.ideasError);
@@ -77,7 +79,7 @@ export function Ideas() {
           </T>
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18 }}>
+        <View style={[{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18 }, grid?.row, grid && { rowGap: 28 }]}>
           {cards.map((c) => (
             <IdeaTile key={c.id} c={c} />
           ))}
@@ -102,11 +104,12 @@ export function Ideas() {
 }
 
 function IdeaTile({ c }: { c: IdeaCard }) {
+  const grid = useGrid(4, 20);
   const want = useApp((s) => s.wantIdea);
   const dismiss = useApp((s) => s.dismissIdea);
   const wanted = c.state === 'wanted';
   return (
-    <View style={{ width: '48%', gap: 8 }}>
+    <View style={{ width: grid?.w ?? '48%', gap: 8 }}>
       <View style={{ borderRadius: 6, overflow: 'hidden' }}>
         <PhotoBox uri={c.image} label="finding a photo…" labelSize={10} light style={{ aspectRatio: 1 }} />
         <Tap onPress={() => dismiss(c.id)} accessibilityLabel={`Not for me: ${c.name}`} style={{ position: 'absolute', top: 4, right: 4, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
@@ -136,8 +139,9 @@ function IdeaTile({ c }: { c: IdeaCard }) {
 }
 
 function SkeletonTile() {
+  const grid = useGrid(4, 20);
   return (
-    <View style={{ width: '48%' }}>
+    <View style={{ width: grid?.w ?? '48%' }}>
       <Pulse style={{ gap: 7 }}>
         <View style={{ aspectRatio: 1, borderRadius: 6, backgroundColor: palette.inset }} />
         <View style={{ height: 12, width: '80%', borderRadius: 3, backgroundColor: palette.inset }} />

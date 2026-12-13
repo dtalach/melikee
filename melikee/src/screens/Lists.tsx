@@ -8,8 +8,10 @@ import { Appear } from '@/ui/motion';
 import { LimePill, T, Tap, TextLink } from '@/ui/primitives';
 import { XMAS_GREEN } from '@/ui/gift';
 import { BoardCover, BoardDecoration, boardDecor, coverShots, isXmasList, VisIcon } from './shared';
+import { useGrid } from '@/ui/layout';
 
 export function Lists() {
+  const grid = useGrid(3, 24);
   const state = useApp((s) => s);
   const side = useApp((s) => s.listsSide);
   const setSide = useApp((s) => s.setListsSide);
@@ -45,7 +47,7 @@ export function Lists() {
         </View>
         {side === 'mine' ? (
           <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }}>
+            <View style={[{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }, grid?.row]}>
               {lists.map((l) => (
                 <ListBoard key={l.id} s={state} id={l.id} onOpen={() => go({ name: 'list', id: l.id })} onShare={() => openSheet({ type: 'share', listId: l.id })} onVis={() => openSheet({ type: 'vis', listId: l.id })} onDate={() => openSheet({ type: 'bday' })} />
               ))}
@@ -58,7 +60,7 @@ export function Lists() {
           </>
         ) : theirs.length ? (
           <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }}>
+            <View style={[{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }, grid?.row]}>
               {theirs.map((l) => (
                 <ForBoard key={l.id} s={state} id={l.id} onOpen={() => go({ name: 'list', id: l.id })} />
               ))}
@@ -85,13 +87,14 @@ export function Lists() {
 
 /** A "For" list as a board: who it's for, their next birthday if they're a friend, how many ideas. */
 function ForBoard({ s, id, onOpen }: { s: AppState; id: string; onOpen: () => void }) {
+  const grid = useGrid(3, 24);
   const l = s.lists.find((x) => x.id === id)!;
   const its = s.items.filter((i) => i.list === l.id);
   const who = l.forPerson!;
   const friend = who.friendId ? s.friends.find((f) => f.id === who.friendId) : undefined;
   const days = friend ? daysUntil(friend.birthday) : null;
   return (
-    <View style={{ width: '48%', gap: 8 }}>
+    <View style={{ width: grid?.w ?? '48%', gap: 8 }}>
       <Tap onPress={onOpen} accessibilityLabel={`Gift ideas for ${who.name}, ${its.length} ${its.length === 1 ? 'idea' : 'ideas'}`}>
         <BoardCover shots={coverShots(its)} accent={palette.inset} initial={(who.name[0] ?? '').toUpperCase()} initialInk={palette.text}>
           {days != null && days <= 60 ? (
@@ -124,6 +127,7 @@ function ForBoard({ s, id, onOpen }: { s: AppState; id: string; onOpen: () => vo
 
 /** A list as a Pinterest-style board: a photo cover, its name, and a line about it. */
 function ListBoard({ s, id, onOpen, onShare, onVis, onDate }: { s: AppState; id: string; onOpen: () => void; onShare: () => void; onVis: () => void; onDate: () => void }) {
+  const grid = useGrid(3, 24);
   const l = s.lists.find((x) => x.id === id)!;
   const its = s.items.filter((i) => i.list === l.id);
   const days = listDays(s, l);
@@ -131,7 +135,7 @@ function ListBoard({ s, id, onOpen, onShare, onVis, onDate }: { s: AppState; id:
   const xmas = isXmasList(l);
   const overlay = { position: 'absolute' as const, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' };
   return (
-    <View style={{ width: '48%', gap: 8 }}>
+    <View style={{ width: grid?.w ?? '48%', gap: 8 }}>
       <Tap onPress={onOpen} accessibilityLabel={`${l.name}, ${shinies(its.length)}`}>
         <BoardCover shots={coverShots(its)} accent={acc} initial={l.name[0]} initialInk={l.id === 'w' ? brand.limeInk : brand.white}>
           <BoardDecoration decor={boardDecor(l)} />

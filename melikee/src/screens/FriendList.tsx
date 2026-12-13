@@ -12,8 +12,10 @@ import { Appear } from '@/ui/motion';
 import { Avatar, BackHeader, PhotoBox, T, Tap } from '@/ui/primitives';
 import { sortItems, SortRow, type SortKey } from './ListDetail';
 import { coverShots, MiniBoard } from './shared';
+import { useGrid } from '@/ui/layout';
 
 export function FriendListScreen({ id }: { id: string }) {
+  const grid = useGrid(4, 20);
   const list = useApp((s) => s.friendLists.find((l) => l.id === id));
   const friend = useApp((s) => s.friends.find((f) => f.id === list?.friendId));
   const saveIdeaFor = useApp((s) => s.saveIdeaFor);
@@ -97,13 +99,13 @@ export function FriendListScreen({ id }: { id: string }) {
         </ScrollView>
       ) : null}
       <SortRow by={by} onPick={setBy} note={`★ = ${friend.name} really wants`} />
-      <View style={{ paddingTop: 2, paddingHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }}>
+      <View style={[{ paddingTop: 2, paddingHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 22 }, grid?.row, grid && { rowGap: 28 }]}>
         {items.map((a) => {
           const mine = !!dibs[a.id];
           const taken = !!a.taken;
           const choosing = !!a.pending;
           return (
-            <View key={a.id} style={{ width: '47.5%', gap: 8, opacity: taken ? 0.55 : 1 }}>
+            <View key={a.id} style={{ width: grid?.w ?? '47.5%', gap: 8, opacity: taken ? 0.55 : 1 }}>
               <View style={{ borderRadius: 6, overflow: 'hidden' }}>
                 <PhotoBox uri={a.image} label={choosing ? 'still choosing' : 'photo'} light style={{ aspectRatio: 1 }} />
                 {a.star ? (
