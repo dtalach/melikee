@@ -27,6 +27,7 @@ import { Sparkle } from '@/ui/icons';
 import { Appear, SlideUp } from '@/ui/motion';
 import { Avatar, LimeFill, T, Tap, noOutline } from '@/ui/primitives';
 import { BoardCover, coverShots } from './shared';
+import { useGrid, useWide } from '@/ui/layout';
 
 const NAME_CHIPS = ['Grandma', 'Mom', 'Dad', 'Aunt', 'A friend'];
 
@@ -50,6 +51,8 @@ type ViewProps = {
 };
 
 export function GifterView(p: ViewProps) {
+  const wide = useWide();
+  const grid = useGrid(4, 20);
   const insets = useSafeAreaInsets();
   const back = useApp((s) => s.back);
   const showToast = useApp((s) => s.showToast);
@@ -133,7 +136,7 @@ export function GifterView(p: ViewProps) {
           {joinCta('Make your own list')}
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 30 + insets.bottom }}>
+        <ScrollView contentContainerStyle={[{ paddingBottom: 30 + insets.bottom }, wide && { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingTop: 16, paddingBottom: 60 }]}>
           <Appear style={{ paddingTop: 20, paddingHorizontal: 22, paddingBottom: 6, gap: 9, alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Sparkle size={13} color={gift.accent} />
@@ -143,7 +146,7 @@ export function GifterView(p: ViewProps) {
             </View>
             {shots.length ? (
               // The list as a board: its best photos, like the owner sees it.
-              <View style={{ alignSelf: 'stretch', maxWidth: 420, width: '100%', marginVertical: 4 }}>
+              <View style={{ alignSelf: 'center', maxWidth: 420, width: '100%', marginVertical: 4 }}>
                 <BoardCover shots={shots} accent={gift.thumb} initial="" initialInk={gift.text} gapColor={gift.page} />
               </View>
             ) : (
@@ -204,7 +207,7 @@ export function GifterView(p: ViewProps) {
                 Nothing on this list yet.
               </T>
             ) : null}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 24 }}>
+            <View style={[{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 24 }, grid?.row, grid && { rowGap: 32 }]}>
               {items.map((i) => {
                 const choosing = !!i.pending;
                 const d = p.dibs[String(i.id)];
@@ -220,7 +223,7 @@ export function GifterView(p: ViewProps) {
                       : null;
                 const meta = choosing ? 'still choosing the exact one' : [i.store, i.size].filter(Boolean).join(' · ');
                 return (
-                  <View key={i.id} style={{ width: '47.5%', gap: 8, opacity: busy ? 0.6 : 1 }}>
+                  <View key={i.id} style={{ width: grid?.w ?? '47.5%', gap: 8, opacity: busy ? 0.6 : 1 }}>
                     <View style={{ aspectRatio: 1, borderRadius: 6, overflow: 'hidden', backgroundColor: gift.thumb, alignItems: 'center', justifyContent: 'center' }}>
                       {i.image && !choosing ? (
                         <Image source={{ uri: i.image }} resizeMode="contain" style={{ width: '88%', height: '88%' }} accessibilityIgnoresInvertColors />
@@ -307,10 +310,11 @@ export function GifterView(p: ViewProps) {
       )}
 
       {asking != null ? (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+        <View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, wide && { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
           <Tap accessibilityLabel="Cancel" onPress={() => setAsking(null)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.18)' }} />
-          <SlideUp style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-            <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 36 + insets.bottom, gap: 14, boxShadow: '0 -20px 40px rgba(0,0,0,0.08)' }}>
+          {/* Big screens: a dialog in the middle rather than a sheet from the bottom. */}
+          <SlideUp style={wide ? { width: '100%', maxWidth: 460 } : { position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+            <View style={[{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 36 + insets.bottom, gap: 14, boxShadow: '0 -20px 40px rgba(0,0,0,0.08)' }, wide && { borderRadius: 20, paddingBottom: 28, boxShadow: '0 24px 60px rgba(0,0,0,0.18)' }]}>
               <T size={24} w={300} color={gift.text} style={{ letterSpacing: -0.6 }}>
                 Who’s calling dibs?
               </T>

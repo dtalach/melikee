@@ -24,11 +24,13 @@ import { backfillImages, useApp, warmIdeas } from '@/store/useApp';
 import type { Route } from '@/store/types';
 import { palette } from '@/theme/tokens';
 import { Dock } from './Dock';
+import { Sidebar } from './Sidebar';
 import { FilingTray } from './FilingTray';
 import { Sheets } from './sheets/Sheets';
 import { Toast } from './Toast';
 import { usePublisher } from './usePublisher';
 import { startVault, syncVault } from '@/lib/vault';
+import { pageMax, useWide } from '@/ui/layout';
 
 const DOCKED: Route['name'][] = ['feed', 'ideas', 'lists', 'list', 'me', 'people', 'friendList', 'settings', 'notifs'];
 
@@ -40,6 +42,7 @@ export function Shell() {
   const route = useApp((s) => s.stack[s.stack.length - 1]);
   const sheet = useApp((s) => s.sheet);
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   // Keeps your Friends + link lists live at melikee.app.
   usePublisher();
   // Backs up every list, shiny and setting to the account, so nothing is ever lost.
@@ -102,14 +105,37 @@ export function Shell() {
 
   if (!onboarded || !verified) {
     return (
-      <View style={{ flex: 1 }}>
-        <Onboarding />
-        <Toast />
+      // Big screens: sign-up stays phone-width, in the middle.
+      <View style={{ flex: 1, alignItems: 'center', backgroundColor: palette.bg }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: wide ? 480 : undefined }}>
+          <Onboarding />
+          <Toast />
+        </View>
       </View>
     );
   }
 
   const fullBleed = route.name === 'camera' || route.name === 'gifter';
+
+  if (wide) {
+    // Big screens: the sidebar on the left, the page in a centred column.
+    // The camera keeps a phone-sized stage, the page preview its own layout.
+    const camera = route.name === 'camera';
+    return (
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: camera ? '#000' : palette.bg }}>
+        <StatusBar style={camera ? 'light' : 'dark'} />
+        {fullBleed ? null : <Sidebar route={route} />}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: camera ? 520 : route.name === 'gifter' ? undefined : pageMax(route.name), paddingTop: camera ? 0 : 8 }}>
+            <Screen route={route} />
+            <FilingTray onCamera={camera} />
+            <Toast />
+          </View>
+        </View>
+        {sheet ? <Sheets sheet={sheet} /> : null}
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>

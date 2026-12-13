@@ -17,6 +17,7 @@ import { brand, palette, paper } from '@/theme/tokens';
 import { GiftWrap, Sprinkles } from '@/ui/gift';
 import { Appear, Snowfall } from '@/ui/motion';
 import { LimeFill, PhotoBox, T, Tap } from '@/ui/primitives';
+import { useGrid } from '@/ui/layout';
 
 /** "AVA’S SWEET 16" — small, tracked-out caps. */
 function Label({ children, color = paper.muted }: { children: string; color?: string }) {
@@ -82,6 +83,7 @@ function Circle({ initial, ring, label, strong, onPress, a11y }: { initial: stri
 }
 
 export function Feed() {
+  const grid = useGrid(3, 24);
   const friends = useApp((s) => s.friends);
   const feed = useApp((s) => s.feed);
   const friendLists = useApp((s) => s.friendLists);
@@ -216,11 +218,12 @@ export function Feed() {
                   Nothing new yet. When friends add to lists they share with you, it shows up here.
                 </T>
               ) : null}
+              <View style={grid ? [grid.row, { rowGap: 18 }] : { gap: 18 }}>
               {feed.map((f) => {
                 const who = byId[f.friendId];
                 if (!who) return null;
                 return (
-                  <View key={f.id} style={{ gap: 12, paddingBottom: 18 }}>
+                  <View key={f.id} style={{ gap: 12, paddingBottom: 18, width: grid?.w }}>
                     <Tap onPress={() => openSheet({ type: 'feedItem', id: f.id })} accessibilityLabel={`${f.name}, ${f.price}`}>
                       <View style={{ borderRadius: 14, overflow: 'hidden', backgroundColor: paper.photo, borderWidth: 1, borderColor: paper.line }}>
                         <PhotoBox light uri={f.image} label="photo" style={{ aspectRatio: 1.4 }} />
@@ -247,6 +250,7 @@ export function Feed() {
                   </View>
                 );
               })}
+              </View>
             </View>
           </>
         )}

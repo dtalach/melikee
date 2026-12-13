@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Platform, View } from 'react-native';
 
 import { useApp } from '@/store/useApp';
+import { useWide } from '@/ui/layout';
 import { brand, palette } from '@/theme/tokens';
 import { Sparkle } from '@/ui/icons';
 import { T } from '@/ui/primitives';
@@ -12,6 +13,7 @@ const MS = 2400;
 export function Toast() {
   const toast = useApp((s) => s.toast);
   const [v] = useState(() => new Animated.Value(0));
+  const wide = useWide();
 
   useEffect(() => {
     if (!toast) return;
@@ -30,7 +32,7 @@ export function Toast() {
 
   if (!toast) return null;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: 104, alignItems: 'center', zIndex: 7 }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: wide ? 32 : 104, alignItems: 'center', zIndex: 7 }}>
       <Animated.View
         accessibilityLiveRegion="polite"
         style={{

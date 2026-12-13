@@ -7,6 +7,7 @@ import { View } from 'react-native';
 
 import { FILING_SECONDS, listById, useApp } from '@/store/useApp';
 import { palette } from '@/theme/tokens';
+import { useWide } from '@/ui/layout';
 import { Appear, Drain } from '@/ui/motion';
 import { PhotoBox, T, Tap } from '@/ui/primitives';
 
@@ -17,11 +18,12 @@ export function FilingTray({ onCamera }: { onCamera: boolean }) {
   const undo = useApp((s) => s.undoFiling);
   const end = useApp((s) => s.endFiling);
   const go = useApp((s) => s.go);
+  const wide = useWide();
 
   if (!filing || !item || !list) return null;
 
   return (
-    <Appear key={filing.key} style={{ position: 'absolute', left: 14, right: 14, bottom: onCamera ? 214 : 104, zIndex: 6 }}>
+    <Appear key={filing.key} style={{ position: 'absolute', left: 14, right: 14, bottom: onCamera ? 214 : wide ? 28 : 104, zIndex: 6 }}>
       <View
         style={{
           backgroundColor: palette.card,

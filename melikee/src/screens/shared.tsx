@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type DimensionValue } from 'react-native';
 
 import type { Vis } from '@/store/types';
 import { brand, palette } from '@/theme/tokens';
@@ -72,7 +72,7 @@ export function BoardDecoration({ decor }: { decor: BoardDecor }) {
   return null;
 }
 
-export function MiniBoard({ shots, accent, name, sub, onPress, selected, width, label, decor }: { shots: CoverShot[]; accent: string; name: string; sub: string; onPress: () => void; selected?: boolean; width: number | `${number}%`; label?: string; decor?: BoardDecor }) {
+export function MiniBoard({ shots, accent, name, sub, onPress, selected, width, label, decor }: { shots: CoverShot[]; accent: string; name: string; sub: string; onPress: () => void; selected?: boolean; width: DimensionValue; label?: string; decor?: BoardDecor }) {
   return (
     <Tap onPress={onPress} accessibilityLabel={label ?? `${name}, ${sub}`} accessibilityState={selected != null ? { selected } : undefined} style={{ width, gap: 6 }}>
       <View style={{ borderRadius: 8, borderWidth: 1.5, borderColor: selected ? palette.text : 'transparent', padding: 1 }}>
