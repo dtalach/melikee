@@ -226,6 +226,8 @@ export type Sheet =
   | { type: 'notifSettings' }
   | { type: 'privacy' }
   | { type: 'handle' }
-  | { type: 'sizes' };
+  | { type: 'sizes' }
+  /** Settings → Chrome extension: connect this browser, see connected ones. */
+  | { type: 'browsers' };
 
 export type { Month, MonthDay };

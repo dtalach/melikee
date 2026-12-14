@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "MeLikee",
-  "version": "0.2.0",
-  "description": "Add the page you're on, or any link, to your MeLikee wishlist.",
+  "version": "0.3.0",
+  "description": "One click adds the product you're looking at to your MeLikee wishlist.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -15,7 +15,8 @@
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
       "48": "icons/icon48.png"
-    }
+    },
+    "default_popup": "popup.html"
   },
   "background": {
     "service_worker": "background.js"
@@ -23,6 +24,18 @@
   "permissions": [
     "activeTab",
     "contextMenus",
-    "scripting"
+    "scripting",
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://melikee.app/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
   ]
 }

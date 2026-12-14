@@ -1,35 +1,74 @@
-// MeLikee for Chrome (lightweight version).
+// MeLikee for Chrome.
 //
-// The extension holds no account, data or screens of its own: it opens
-// melikee.app/?add=<link> in a small window, and the web app does the rest
-// (match the product, pick the list, "Want it"), signed in as whoever is
-// signed in to melikee.app in this Chrome.
+// Click the toolbar button on a product page: it's added to the list you used
+// last, and the panel under the button confirms it (Undo, Change list). The
+// add runs here, in the background, so it finishes even if the panel closes.
+// Right-click a link: "Add link to MeLikee" does the same for that link.
+//
+// The extension keeps one thing: a key from melikee.app (Settings → Chrome
+// extension → Connect) that can only add shinies to your lists.
 
 const APP = 'https://melikee.app';
-const WIDTH = 420;
-const HEIGHT = 820;
 
-async function openAdd(url, page) {
-  // A web page's link goes in; anything else (a new tab, chrome:// pages)
-  // still opens MeLikee, so the button never seems to do nothing.
-  let target = APP;
-  if (/^https?:\/\//i.test(url || '')) {
-    target = `${APP}/?add=${encodeURIComponent(url)}`;
-    if (page) target += `&page=${encodeURIComponent(page)}`;
-  }
-  const base = { url: target, type: 'popup', width: WIDTH, height: HEIGHT, focused: true };
-  // Beside the current window's right edge, like a phone next to the page,
-  // kept inside that window so Chrome never refuses it as off-screen.
+/** The add in progress or just done, for the panel to show. */
+async function setState(s) {
+  await chrome.storage.session.set({ current: { ...s, at: Date.now() } });
+}
+
+async function api(body) {
   try {
-    const w = await chrome.windows.getLastFocused();
-    const height = Math.max(480, Math.min(HEIGHT, (w.height ?? HEIGHT) - 40));
-    const left = Math.max(0, (w.left ?? 0) + (w.width ?? WIDTH) - WIDTH - 24);
-    const top = Math.max(0, (w.top ?? 0) + Math.min(72, Math.max(0, (w.height ?? 0) - height)));
-    await chrome.windows.create({ ...base, height, left, top });
+    const res = await fetch(`${APP}/api/ext`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return (await res.json().catch(() => null)) || { ok: false, code: 'upstream', message: `MeLikee answered ${res.status}.` };
   } catch {
-    // Unusual screen setup: let Chrome place it.
-    await chrome.windows.create(base);
+    return { ok: false, code: 'offline', message: 'Couldn’t reach MeLikee. Check your connection.' };
   }
+}
+
+/** A line of the page reading ("Title: …"). */
+const line = (page, label) => (page.match(new RegExp(`^${label}: (.+)$`, 'm')) || [])[1];
+
+/** The toolbar badge, for a moment: ✓ added, ! problem. */
+function flash(text, color) {
+  chrome.action.setBadgeBackgroundColor({ color });
+  chrome.action.setBadgeText({ text });
+  setTimeout(() => chrome.action.setBadgeText({ text: '' }), 4000);
+}
+
+async function add(url, tabId) {
+  if (!/^https?:\/\//i.test(url || '')) return setState({ status: 'notpage', url: url || '', tabId });
+  const { token } = await chrome.storage.local.get('token');
+  if (!token) return setState({ status: 'connect', url, tabId });
+  const page = tabId != null ? await read(tabId) : '';
+  const preview = { title: line(page, 'Title') || '', image: line(page, 'Image') || '' };
+  await setState({ status: 'adding', url, preview, tabId });
+  const r = await api({ action: 'add', token, url, page });
+  if (r.ok) {
+    await setState({ status: 'added', url, preview, result: r, tabId });
+    flash('✓', '#111111');
+  } else if (r.code === 'disconnected') {
+    await chrome.storage.local.remove(['token', 'id']);
+    await setState({ status: 'connect', url, message: r.message, tabId });
+  } else {
+    await setState({ status: 'error', url, preview, message: r.message || 'Something went wrong. Try again.', tabId });
+    flash('!', '#ff3d8b');
+  }
+}
+
+async function move(itemId, listId) {
+  const { token } = await chrome.storage.local.get('token');
+  const { current } = await chrome.storage.session.get('current');
+  const r = await api({ action: 'move', token, item: itemId, list: listId });
+  if (!current?.result) return;
+  if (r.ok) await setState({ ...current, result: { ...current.result, list: r.list, already: false }, moved: true });
+  else await setState({ ...current, message: r.message });
+}
+
+async function undo(itemId) {
+  const { token } = await chrome.storage.local.get('token');
+  const { current } = await chrome.storage.session.get('current');
+  const r = await api({ action: 'undo', token, item: itemId });
+  if (!current) return;
+  await setState(r.ok ? { ...current, status: 'undone' } : { ...current, message: r.message });
 }
 
 /**
@@ -97,17 +136,28 @@ async function read(tabId) {
   }
 }
 
-// Toolbar button: add the page you're on, with what's on it. Chrome only
-// shares the tab (address and page) with "activeTab", granted for this click.
-chrome.action.onClicked.addListener(async (tab) => openAdd(tab.url || tab.pendingUrl, await read(tab.id)));
+// From the panel.
+chrome.runtime.onMessage.addListener((m, _sender, reply) => {
+  if (m?.type === 'add') add(m.url, m.tabId).then(() => reply(true));
+  else if (m?.type === 'move') move(m.item, m.list).then(() => reply(true));
+  else if (m?.type === 'undo') undo(m.item).then(() => reply(true));
+  else if (m?.type === 'connect') chrome.tabs.create({ url: `${APP}/?connect=ext` }).then(() => reply(true));
+  else return false;
+  return true;
+});
 
-// Right-click: add a link, or the page.
+// Right-click: add a link, or the page. The panel opens to show it when Chrome
+// allows; the badge says ✓ either way.
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll();
   chrome.contextMenus.create({ id: 'melikee-link', title: 'Add link to MeLikee', contexts: ['link'] });
   chrome.contextMenus.create({ id: 'melikee-page', title: 'Add this page to MeLikee', contexts: ['page'] });
 });
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === 'melikee-link') openAdd(info.linkUrl);
-  else if (info.menuItemId === 'melikee-page') read(tab?.id).then((page) => openAdd(info.pageUrl || tab?.url, page));
+  const link = info.menuItemId === 'melikee-link';
+  const url = link ? info.linkUrl : info.pageUrl || tab?.url;
+  // The panel shows this add rather than starting one for the open tab.
+  chrome.storage.session.set({ menuAt: Date.now() });
+  chrome.action.openPopup?.().catch(() => undefined);
+  add(url, link ? null : tab?.id);
 });

@@ -67,6 +67,19 @@ function check<T>(r: unknown, now: number): Rec<T> {
 export async function sync(secret: string, req: VaultRequest): Promise<Extract<VaultResponse, { ok: true }>> {
   const key = await accountKey(secret);
   if (!key) throw new VaultError('signed_out', 'Verify your phone to back up your lists.');
+  return syncAccount(key, req);
+}
+
+/** What an account has right now, live records only (no tombstones). For the Chrome extension's quick add. */
+export async function readVault(key: string): Promise<{ lists: VaultList[]; items: Item[]; settings: VaultSettings | null }> {
+  const all = await getStore().hgetall<Stored<unknown>>(vaultKey(key));
+  const live = (p: string) => Object.entries(all).filter(([f, r]) => f.startsWith(p) && !r.del && r.data).map(([, r]) => r.data);
+  const st = all.s;
+  return { lists: live('l:') as VaultList[], items: live('i:') as Item[], settings: st && !st.del && st.data ? (st.data as VaultSettings) : null };
+}
+
+/** The same merge as a device's sync, for an account already known (the extension writes through this). */
+export async function syncAccount(key: string, req: Omit<VaultRequest, 'secret'>): Promise<Extract<VaultResponse, { ok: true }>> {
   const cursor = typeof req.cursor === 'number' && req.cursor >= 0 ? req.cursor : 0;
   const now = Date.now();
   const lists = Array.isArray(req.lists) ? req.lists : [];
