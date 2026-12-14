@@ -5,7 +5,7 @@
   "installCommand": "npm install",
   "rewrites": [
     {
-      "source": "/((?!api/|_expo/|assets/|favicon|rescue).*)",
+      "source": "/((?!api/|_expo/|assets/|favicon|rescue|privacy).*)",
       "destination": "/"
     }
   ],
