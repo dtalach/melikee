@@ -15,6 +15,21 @@
     },
     "api/ideas.ts": {
       "maxDuration": 60
+    },
+    "api/backup-run.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "email-backups": {
+      "schedule": "43 7 * * *",
+      "timezone": "America/Los_Angeles",
+      "function": "api/backup-run"
     }
   }
 }

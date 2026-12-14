@@ -228,6 +228,8 @@ export type Sheet =
   | { type: 'handle' }
   | { type: 'sizes' }
   /** Settings → Chrome extension: connect this browser, see connected ones. */
-  | { type: 'browsers' };
+  | { type: 'browsers' }
+  /** Settings → Email backups: weekly/monthly emails, restore from a file. */
+  | { type: 'backups' };
 
 export type { Month, MonthDay };
