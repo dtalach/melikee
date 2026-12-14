@@ -4,7 +4,7 @@
  * connected browsers. See server/ext.ts and extension/.
  *
  * The extension's content script on melikee.app marks the page
- * (<html data-melikee-ext="ready|connected" data-melikee-ext-id="…">) and
+ * (<html data-melikee-ext="ready|connected|revoked" data-melikee-ext-id="…">) and
  * passes a new key on to the extension when the page posts it.
  */
 import { Platform } from 'react-native';
@@ -12,7 +12,8 @@ import { Platform } from 'react-native';
 import { apiBase } from './match';
 
 export type Browser = { id: string; name: string; at: number; used?: number };
-export type ExtState = { installed: boolean; connected: boolean; id?: string };
+/** `revoked`: this browser was disconnected (here or from another device); it isn't reconnected on its own. */
+export type ExtState = { installed: boolean; connected: boolean; revoked: boolean; id?: string };
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   let res: Response;
@@ -29,9 +30,9 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 /** Whether the extension is in this browser, and connected. */
 export function extState(): ExtState {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return { installed: false, connected: false };
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return { installed: false, connected: false, revoked: false };
   const d = document.documentElement.dataset;
-  return { installed: !!d.melikeeExt, connected: d.melikeeExt === 'connected', id: d.melikeeExtId || undefined };
+  return { installed: !!d.melikeeExt, connected: d.melikeeExt === 'connected', revoked: d.melikeeExt === 'revoked', id: d.melikeeExtId || undefined };
 }
 
 /** "Chrome on Mac" and the like, so the list of browsers means something. */
@@ -77,4 +78,23 @@ export async function disconnectBrowser(secret: string, id: string): Promise<voi
   await call({ action: 'disconnect', secret, id });
   // This browser's own extension forgets its key too.
   if (extState().id === id) await tellExtension({ type: 'melikee:forget' });
+}
+
+let connecting: Promise<boolean> | null = null;
+
+/**
+ * Signed in, and the extension is here but not connected: connect it, no
+ * button needed. A browser that was disconnected stays that way unless
+ * `force` (the extension's own Connect button sent the person here).
+ * Resolves true when it connected this time.
+ */
+export function autoConnect(secret: string, force = false): Promise<boolean> {
+  const st = extState();
+  if (!st.installed || st.connected || (st.revoked && !force)) return Promise.resolve(false);
+  connecting ??= connectBrowser(secret)
+    .then(() => true, () => false)
+    .finally(() => {
+      connecting = null;
+    });
+  return connecting;
 }

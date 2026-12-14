@@ -29,6 +29,7 @@ import { FilingTray } from './FilingTray';
 import { Sheets } from './sheets/Sheets';
 import { Toast } from './Toast';
 import { usePublisher } from './usePublisher';
+import { autoConnect } from '@/lib/ext';
 import { startVault, syncVault } from '@/lib/vault';
 import { pageMax, useWide } from '@/ui/layout';
 
@@ -71,9 +72,26 @@ export function Shell() {
     if (add && onboarded && verified) useApp.getState().addFromLink(add.url, add.page);
   }, [onboarded, verified]);
 
-  // melikee.app/?connect=ext (the Chrome extension's first click): connect this browser.
+  // The Chrome extension connects itself to whoever is signed in here (no
+  // button), and says so; melikee.app/?connect=ext is its own Connect button,
+  // which also reconnects a browser that was disconnected. The add that sent
+  // the person here lands as soon as it's connected.
   useEffect(() => {
-    if (takeConnectParam() && onboarded && verified) useApp.getState().openSheet({ type: 'browsers' });
+    if (Platform.OS !== 'web' || !onboarded || !verified) return;
+    const force = takeConnectParam();
+    const toast = (m: string) => useApp.getState().showToast(m);
+    const run = () =>
+      void autoConnect(useApp.getState().ownerSecret, force).then((did) => {
+        if (did) toast('Chrome extension connected');
+      });
+    run();
+    const on = (e: MessageEvent) => {
+      if (e.source !== window) return;
+      if (e.data?.type === 'melikee:ext') run();
+      else if (e.data?.type === 'melikee:added' && typeof e.data.name === 'string') toast(`Added ${e.data.name} to ${e.data.list} ✓`);
+    };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
   }, [onboarded, verified]);
 
   // Gift ideas: have the first page (and the next) ready before the Ideas tab is opened.

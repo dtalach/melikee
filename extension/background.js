@@ -46,7 +46,9 @@ async function add(url, tabId) {
     await setState({ status: 'added', url, preview, result: r, tabId });
     flash('✓', '#111111');
   } else if (r.code === 'disconnected') {
+    // Disconnected from MeLikee's Settings: stays so until Connect is clicked.
     await chrome.storage.local.remove(['token', 'id']);
+    await chrome.storage.local.set({ revoked: true });
     await setState({ status: 'connect', url, message: r.message, tabId });
   } else {
     await setState({ status: 'error', url, preview, message: r.message || 'Something went wrong. Try again.', tabId });
@@ -136,12 +138,30 @@ async function read(tabId) {
   }
 }
 
-// From the panel.
+/** Connect: melikee.app connects this browser; the add that asked waits until it has. */
+async function connectThen() {
+  const { current } = await chrome.storage.session.get('current');
+  if (current?.url && /^https?:\/\//i.test(current.url)) await chrome.storage.session.set({ pendingAdd: { url: current.url, tabId: current.tabId ?? null, at: Date.now() } });
+  await chrome.tabs.create({ url: `${APP}/?connect=ext` });
+}
+
+/** Just connected (from melikee.app): finish the waiting add, and say what it was. */
+async function afterConnect() {
+  const { pendingAdd } = await chrome.storage.session.get('pendingAdd');
+  await chrome.storage.session.remove('pendingAdd');
+  if (!pendingAdd || Date.now() - pendingAdd.at > 15 * 60 * 1000) return {};
+  await add(pendingAdd.url, pendingAdd.tabId);
+  const { current } = await chrome.storage.session.get('current');
+  return current?.status === 'added' ? { added: { name: current.result.item.name, list: current.result.list.name } } : {};
+}
+
+// From the panel and melikee.app.
 chrome.runtime.onMessage.addListener((m, _sender, reply) => {
   if (m?.type === 'add') add(m.url, m.tabId).then(() => reply(true));
   else if (m?.type === 'move') move(m.item, m.list).then(() => reply(true));
   else if (m?.type === 'undo') undo(m.item).then(() => reply(true));
-  else if (m?.type === 'connect') chrome.tabs.create({ url: `${APP}/?connect=ext` }).then(() => reply(true));
+  else if (m?.type === 'connect') connectThen().then(() => reply(true));
+  else if (m?.type === 'connected') afterConnect().then(reply);
   else return false;
   return true;
 });
