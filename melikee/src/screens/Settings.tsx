@@ -1,4 +1,4 @@
-import { ScrollView, View, Platform } from 'react-native';
+import { Linking, ScrollView, View, Platform } from 'react-native';
 
 import { daysUntil, label } from '@/lib/dates';
 import { syncVault } from '@/lib/vault';
@@ -7,7 +7,8 @@ import { brand, palette } from '@/theme/tokens';
 import { Gift, Shield } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
 import { sizeParts } from '@/lib/sizes';
-import { BackHeader, NavRow, SectionLabel, T, Tap } from '@/ui/primitives';
+import { LEGAL } from '@/lib/links';
+import { BackHeader, BetaTag, NavRow, SectionLabel, T, Tap, TextLink } from '@/ui/primitives';
 import { useBirthdayCleanup } from './useBirthdayCleanup';
 
 export function Settings() {
@@ -109,6 +110,22 @@ export function Settings() {
             ))}
           </>
         ) : null}
+
+        <View style={{ marginTop: 18, gap: 8, alignItems: 'flex-start' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T size={13} w={500}>
+              MeLikee
+            </T>
+            <BetaTag />
+          </View>
+          <T size={12} color={palette.muted} style={{ lineHeight: 18 }}>
+            A free, non-commercial side project, still in beta. Things may change or break, so keep email backups on.
+          </T>
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            <TextLink label="Privacy policy" color={palette.soft} size={12.5} onPress={() => void Linking.openURL(LEGAL.privacy)} />
+            <TextLink label="Terms of service" color={palette.soft} size={12.5} onPress={() => void Linking.openURL(LEGAL.terms)} />
+          </View>
+        </View>
       </ScrollView>
     </Appear>
   );

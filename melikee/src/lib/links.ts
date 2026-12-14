@@ -12,7 +12,7 @@ import type { WishList } from '@/store/types';
 export const SITE = 'melikee.app';
 
 /** Handles that would collide with the app's own paths. */
-export const RESERVED_HANDLES = new Set(['g', 'api', 'assets', '_expo', 'favicon.ico', 'melikee', 'admin']);
+export const RESERVED_HANDLES = new Set(['g', 'api', 'assets', '_expo', 'favicon.ico', 'melikee', 'admin', 'privacy', 'terms', 'rescue']);
 
 export function slug(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'list';
@@ -45,3 +45,6 @@ export function resolveList(s: Resolve, handle: string, listSlug: string, token?
   const list = s.lists.find((l) => slug(l.name) === listSlug && l.linkToken === token && shareable(l));
   return { listId: list?.id ?? null };
 }
+
+/** The policy pages (static, on the site). */
+export const LEGAL = { privacy: `https://${SITE}/privacy`, terms: `https://${SITE}/terms` };

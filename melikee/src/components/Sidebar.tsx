@@ -10,7 +10,7 @@ import { useApp } from '@/store/useApp';
 import type { Route } from '@/store/types';
 import { accent, brand, palette } from '@/theme/tokens';
 import { Bell, Gear, People, Plus, TabHome, TabLists, TabMe } from '@/ui/icons';
-import { T } from '@/ui/primitives';
+import { BetaTag, T } from '@/ui/primitives';
 import { SIDEBAR } from '@/ui/layout';
 
 /** The web build reports mouse hover too; the types only know about presses. */
@@ -77,9 +77,12 @@ export function Sidebar({ route }: { route: Route }) {
 
   return (
     <View style={{ width: SIDEBAR, paddingTop: 26, paddingBottom: 20, paddingHorizontal: 14, borderRightWidth: 1, borderRightColor: palette.vio33, backgroundColor: palette.bg }}>
-      <T size={26} w={300} style={{ letterSpacing: -0.9, paddingHorizontal: 12, marginBottom: 26 }}>
-        MeLikee
-      </T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, marginBottom: 26 }}>
+        <T size={26} w={300} style={{ letterSpacing: -0.9 }}>
+          MeLikee
+        </T>
+        <BetaTag />
+      </View>
       <Pressable
         onPress={() => openCamera({ dest: here })}
         accessibilityRole="button"
