@@ -5,12 +5,12 @@
  * From the extension (with its own `token`): add, move, undo.
  */
 import { isConfigured } from '../server/pages';
-import { browsers, connect, disconnect, ExtError, quickAdd, quickMove, quickUndo } from '../server/ext';
+import { browsers, connect, disconnect, ExtError, quickAdd, quickDests, quickMove, quickPreview, quickUndo, type Dest } from '../server/ext';
 import { VaultError } from '../server/vault';
 
 type Req = { method?: string; body?: unknown };
 type Res = { status: (c: number) => Res; json: (b: unknown) => void; setHeader: (k: string, v: string) => void; end: () => void };
-type Body = { action?: string; secret?: unknown; token?: unknown; name?: unknown; id?: unknown; url?: unknown; page?: unknown; item?: unknown; list?: unknown };
+type Body = { action?: string; secret?: unknown; token?: unknown; name?: unknown; id?: unknown; url?: unknown; page?: unknown; item?: unknown; list?: unknown; dest?: unknown; known?: unknown };
 
 const STATUS: Record<ExtError['code'], number> = { signed_out: 401, disconnected: 401, bad_request: 400, too_many: 429, not_found: 404 };
 
@@ -40,10 +40,17 @@ export default async function handler(req: Req, res: Res) {
       case 'disconnect':
         await disconnect(b.secret, b.id);
         return res.status(200).json({ ok: true });
+      case 'dests':
+        return res.status(200).json({ ok: true, ...(await quickDests(b.token)) });
+      case 'preview':
+        return res.status(200).json({ ok: true, ...(await quickPreview(b.token, b.url, b.page)) });
       case 'add':
-        return res.status(200).json({ ok: true, ...(await quickAdd(b.token, b.url, b.page)) });
-      case 'move':
-        return res.status(200).json({ ok: true, list: await quickMove(b.token, b.item, b.list) });
+        return res.status(200).json({ ok: true, ...(await quickAdd(b.token, b.url, b.page, dest(b.dest), b.known)) });
+      case 'move': {
+        // Older extensions send { list }.
+        const r = await quickMove(b.token, b.item, dest(b.dest) ?? { list: b.list });
+        return res.status(200).json({ ok: true, list: r, ...(r.people ? { people: r.people } : {}) });
+      }
       case 'undo':
         await quickUndo(b.token, b.item);
         return res.status(200).json({ ok: true });
@@ -56,4 +63,8 @@ export default async function handler(req: Req, res: Res) {
     console.error('[ext]', e);
     return res.status(502).json({ ok: false, code: 'upstream', message: 'Couldn’t reach MeLikee. Try again.' });
   }
+}
+
+function dest(d: unknown): Dest | undefined {
+  return d && typeof d === 'object' ? (d as Dest) : undefined;
 }

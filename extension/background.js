@@ -10,10 +10,23 @@
 
 const APP = 'https://melikee.app';
 
-/** The add in progress or just done, for the panel to show. */
-async function setState(s) {
-  await chrome.storage.session.set({ current: { ...s, at: Date.now() } });
+/**
+ * The add in progress or just done, for the panel to show. Changes go one at a
+ * time, so the panel's choice and the add finishing can't overwrite each other.
+ */
+let queue = Promise.resolve();
+function patch(fn) {
+  queue = queue
+    .then(async () => {
+      const { current } = await chrome.storage.session.get('current');
+      const next = fn(current);
+      if (next) await chrome.storage.session.set({ current: { ...next, at: Date.now() } });
+    })
+    .catch(() => undefined);
+  return queue;
 }
+const setState = (s) => patch(() => s);
+const now = async () => (await chrome.storage.session.get('current')).current;
 
 async function api(body) {
   try {
@@ -34,43 +47,83 @@ function flash(text, color) {
   setTimeout(() => chrome.action.setBadgeText({ text: '' }), 4000);
 }
 
+/** Where it can go: my lists, and the people I save gift ideas for. */
+const destsOf = (r) => ({ mine: r.mine, lists: r.lists || [], people: r.people || [] });
+
+async function failed(r, run, url, tabId, preview) {
+  if (r.code === 'disconnected') {
+    // Disconnected from MeLikee's Settings: stays so until Connect is clicked.
+    await chrome.storage.local.remove(['token', 'id']);
+    await chrome.storage.local.set({ revoked: true });
+    return setState({ status: 'connect', url, message: r.message, tabId });
+  }
+  await patch((c) => (c?.run === run ? { status: 'error', url, preview, message: r.message || 'Something went wrong. Try again.', tabId } : null));
+  flash('!', '#ff3d8b');
+}
+
+/**
+ * Add the page. First it's identified (a few seconds) without saving, while
+ * the panel asks "Who's it for?": a person picked by then gets it straight on
+ * their secret list, so a gift idea never shows on your own. Picked later, it moves.
+ */
 async function add(url, tabId) {
   if (!/^https?:\/\//i.test(url || '')) return setState({ status: 'notpage', url: url || '', tabId });
   const { token } = await chrome.storage.local.get('token');
   if (!token) return setState({ status: 'connect', url, tabId });
+  const run = `${Date.now()}${Math.random()}`;
   const page = tabId != null ? await read(tabId) : '';
   const preview = { title: line(page, 'Title') || '', image: line(page, 'Image') || '' };
-  await setState({ status: 'adding', url, preview, tabId });
-  const r = await api({ action: 'add', token, url, page });
-  if (r.ok) {
-    await setState({ status: 'added', url, preview, result: r, tabId });
-    flash('✓', '#111111');
-  } else if (r.code === 'disconnected') {
-    // Disconnected from MeLikee's Settings: stays so until Connect is clicked.
-    await chrome.storage.local.remove(['token', 'id']);
-    await chrome.storage.local.set({ revoked: true });
-    await setState({ status: 'connect', url, message: r.message, tabId });
-  } else {
-    await setState({ status: 'error', url, preview, message: r.message || 'Something went wrong. Try again.', tabId });
-    flash('!', '#ff3d8b');
+  await setState({ status: 'adding', run, url, preview, tabId });
+  // The choices come back quickly; identifying the product takes longer.
+  api({ action: 'dests', token }).then((d) => d.ok && patch((c) => (c?.run === run && !c.dests ? { ...c, dests: destsOf(d) } : null)));
+  const pv = await api({ action: 'preview', token, url, page });
+  if (!pv.ok) return failed(pv, run, url, tabId, preview);
+  if (pv.already) {
+    await patch((c) => (c?.run === run ? { ...c, status: 'added', result: pv } : null));
+    return flash('✓', '#111111');
   }
+  let picked = null;
+  await patch((c) => {
+    if (c?.run !== run) return null;
+    picked = c.pick || null;
+    return { ...c, item: pv.item, dests: destsOf(pv), saving: true };
+  });
+  const r = await api({ action: 'add', token, url, page, dest: picked?.dest, known: pv.item.pending ? 'pending' : undefined });
+  if (!r.ok) return failed(r, run, url, tabId, preview);
+  let later = null;
+  await patch((c) => {
+    if (c?.run !== run) return null;
+    if (c.pick && JSON.stringify(c.pick) !== JSON.stringify(picked)) later = c.pick;
+    return { ...c, status: 'added', result: r, saving: false, moving: !!later };
+  });
+  flash('✓', '#111111');
+  // Picked while it was being saved: put it there now.
+  if (later) await move(r.item.id, later.dest);
 }
 
-async function move(itemId, listId) {
+/** The panel's "Who's it for?": before the save it's remembered; after, the shiny moves. */
+async function pick(p) {
+  const c = await now();
+  if (!c) return;
+  if (c.status === 'added' && c.result?.item?.id && !c.result.already) return move(c.result.item.id, p.dest);
+  if (c.status === 'adding') await patch((x) => (x?.run === c.run ? { ...x, pick: p } : null));
+}
+
+async function move(itemId, dest) {
   const { token } = await chrome.storage.local.get('token');
-  const { current } = await chrome.storage.session.get('current');
-  const r = await api({ action: 'move', token, item: itemId, list: listId });
-  if (!current?.result) return;
-  if (r.ok) await setState({ ...current, result: { ...current.result, list: r.list, already: false }, moved: true });
-  else await setState({ ...current, message: r.message });
+  await patch((c) => (c?.result ? { ...c, moving: true, message: null } : null));
+  const r = await api({ action: 'move', token, item: itemId, dest: dest || {} });
+  await patch((c) => {
+    if (!c?.result || c.result.item.id !== itemId) return null;
+    if (!r.ok) return { ...c, moving: false, message: r.message };
+    return { ...c, moving: false, moved: true, result: { ...c.result, list: r.list, people: r.people || c.result.people, already: false } };
+  });
 }
 
 async function undo(itemId) {
   const { token } = await chrome.storage.local.get('token');
-  const { current } = await chrome.storage.session.get('current');
   const r = await api({ action: 'undo', token, item: itemId });
-  if (!current) return;
-  await setState(r.ok ? { ...current, status: 'undone' } : { ...current, message: r.message });
+  await patch((c) => (c ? (r.ok ? { ...c, status: 'undone' } : { ...c, message: r.message }) : null));
 }
 
 /**
@@ -158,7 +211,7 @@ async function afterConnect() {
 // From the panel and melikee.app.
 chrome.runtime.onMessage.addListener((m, _sender, reply) => {
   if (m?.type === 'add') add(m.url, m.tabId).then(() => reply(true));
-  else if (m?.type === 'move') move(m.item, m.list).then(() => reply(true));
+  else if (m?.type === 'pick') pick(m.pick).then(() => reply(true));
   else if (m?.type === 'undo') undo(m.item).then(() => reply(true));
   else if (m?.type === 'connect') connectThen().then(() => reply(true));
   else if (m?.type === 'connected') afterConnect().then(reply);
