@@ -45,7 +45,7 @@ function view(s) {
     case 'connect':
       return [
         el('div', { class: 'done' }, 'Connect MeLikee'),
-        el('div', { class: 'note' }, s.message || 'Once, so one click adds to your lists. Sign in to melikee.app if you aren’t already.'),
+        el('div', { class: 'note' }, s.message || 'Once: MeLikee opens, connects this browser, and adds this. Sign in there if you aren’t already.'),
         el('button', { class: 'btn lime', onclick: () => send({ type: 'connect' }).then(close) }, 'Connect this browser'),
       ];
     case 'adding':

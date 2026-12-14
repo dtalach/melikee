@@ -13,15 +13,17 @@ One click adds the product you're looking at to your MeLikee wishlist.
 Updating from an older version: replace the folder's files, then click the
 reload arrow on the MeLikee card in `chrome://extensions`.
 
-## Connect (once)
+## Connecting
 
-Click the MeLikee button: the panel says **Connect this browser**. Click it,
-and melikee.app opens to Settings → Chrome extension (sign in first if asked);
-click **Connect this browser** there. That's it.
+Nothing to do if you're signed in to melikee.app in this Chrome: it connects
+the extension by itself (you'll see "Chrome extension connected"). Otherwise,
+the first click on the MeLikee button opens melikee.app; sign in, and it
+connects and adds what you clicked on.
 
 The extension gets its own key that can only add to your lists: it can't see,
 change or delete anything else. Settings → Chrome extension shows connected
-browsers and disconnects them.
+browsers and disconnects them. A disconnected browser stays disconnected until
+you click Connect again.
 
 ## Use it
 
