@@ -47,3 +47,19 @@ select {
   animation: spin 0.8s linear infinite; flex: none;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.for { margin-top: 14px; }
+.label { font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink); cursor: pointer;
+}
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip.add { color: var(--soft); border-style: dashed; }
+.chip:disabled { opacity: 0.5; cursor: default; }
+.naming { display: flex; gap: 6px; margin-top: 8px; }
+input.who {
+  flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--ink); outline: none;
+}

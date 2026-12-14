@@ -112,6 +112,21 @@ async function backfill() {
   console.log(`[friends] indexed ${n} existing accounts`);
 }
 
+/** An account's friends (both sides agree), by uid and name. For the Chrome extension's "Who's it for?". */
+export async function friendsOf(acctKey: string): Promise<{ uid: string; name: string }[]> {
+  const s = getStore();
+  const acct = await s.get<Account>(`acct:${acctKey}`);
+  if (!acct?.uid) return [];
+  const rels = await s.hgetall<Rel>(relKey(acct.uid));
+  const out: { uid: string; name: string }[] = [];
+  for (const [uid, mine] of Object.entries(rels)) {
+    if (mine.s !== 'friends') continue;
+    const them = await accountForUid(uid);
+    if (them) out.push({ uid, name: person(them.acct).name });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function accountForUid(uid: string): Promise<Me | null> {
   if (typeof uid !== 'string' || uid.length > 40) return null;
   const s = getStore();
