@@ -1,25 +1,35 @@
-# MeLikee for Chrome (lightweight)
+# MeLikee for Chrome
 
-Adds the page you're on, or any link you right-click, to your MeLikee list.
-It's a thin shell: it opens `melikee.app/?add=<link>` in a small window and the
-web app matches the product and saves it, signed in as whoever is signed in to
-melikee.app in this Chrome. No account or data lives in the extension.
+One click adds the product you're looking at to your MeLikee wishlist.
 
 ## Install on your computer (developer mode)
 
-1. Get this `extension` folder onto your computer (download the repo, or just this folder).
+1. Get this `extension` folder onto your computer (download the repo, or the zip).
 2. In Chrome, open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the `extension` folder.
 5. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to MeLikee.
-6. Once: go to https://melikee.app in that Chrome and sign in with your phone number.
+
+Updating from an older version: replace the folder's files, then click the
+reload arrow on the MeLikee card in `chrome://extensions`.
+
+## Connect (once)
+
+Click the MeLikee button: the panel says **Connect this browser**. Click it,
+and melikee.app opens to Settings → Chrome extension (sign in first if asked);
+click **Connect this browser** there. That's it.
+
+The extension gets its own key that can only add to your lists: it can't see,
+change or delete anything else. Settings → Chrome extension shows connected
+browsers and disconnects them.
 
 ## Use it
 
-- On a product page, click the MeLikee button: a small MeLikee window opens with
-  the product found. Pick the list, then **Want it**. It shows up on your phone too.
-- Or right-click any link: **Add link to MeLikee**.
-
-After code changes in this folder, click the reload arrow on the MeLikee card in
-`chrome://extensions`. Changes to the web app need nothing: the extension always
-opens the live melikee.app.
+- On a product page, click the MeLikee button. A small panel drops down:
+  **Added to Christmas ✓** (the list you used last), with the photo, price and
+  the colour you'd picked. **Change list** moves it; **Undo** removes it.
+  Click back on the page and the panel closes. Your phone has it within a minute.
+- Clicking again on the same page shows that add, rather than adding twice.
+- Right-click any link: **Add link to MeLikee**.
+- If the product can't be pinned down (an unusual shop), the link is still
+  saved, as "still choosing"; open it in MeLikee to pick the exact one.

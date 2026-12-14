@@ -71,6 +71,11 @@ export function Shell() {
     if (add && onboarded && verified) useApp.getState().addFromLink(add.url, add.page);
   }, [onboarded, verified]);
 
+  // melikee.app/?connect=ext (the Chrome extension's first click): connect this browser.
+  useEffect(() => {
+    if (takeConnectParam() && onboarded && verified) useApp.getState().openSheet({ type: 'browsers' });
+  }, [onboarded, verified]);
+
   // Gift ideas: have the first page (and the next) ready before the Ideas tab is opened.
   useEffect(() => {
     if (onboarded && verified) warmIdeas();
@@ -220,5 +225,26 @@ function takeAddParam(): { url: string; page?: string } | null {
     return typeof v.url === 'string' ? { url: v.url, page: typeof v.page === 'string' ? v.page : undefined } : null;
   } catch {
     return null;
+  }
+}
+
+const CONNECT_KEY = 'melikee-connect';
+
+/** ?connect=ext, kept (like ?add=) until the person is signed in; handed out once. */
+function takeConnectParam(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('connect') === 'ext') {
+      window.sessionStorage.setItem(CONNECT_KEY, '1');
+      u.searchParams.delete('connect');
+      window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+    }
+    const s = useApp.getState();
+    if (!window.sessionStorage.getItem(CONNECT_KEY) || !s.onboarded || !s.phone) return false;
+    window.sessionStorage.removeItem(CONNECT_KEY);
+    return true;
+  } catch {
+    return false;
   }
 }

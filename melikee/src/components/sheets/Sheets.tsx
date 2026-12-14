@@ -2,6 +2,7 @@ import type { Sheet } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { SheetFrame } from '@/ui/primitives';
 import { BdaySheet, CleanupSheet, HandleSheet, NotifSettingsSheet, ParentSheet, PrivacySheet, SizesSheet } from './AccountSheets';
+import { ExtSheet } from './ExtSheet';
 import { ConfirmSheet, FeedItemSheet, InviteSheet } from './PeopleSheets';
 import { ListSettingsSheet, MoveSheet, NewListSheet, ShareSheet, VisSheet, NewForSheet } from './ListSheets';
 
@@ -48,5 +49,7 @@ function Body({ sheet }: { sheet: Sheet }) {
       return <HandleSheet />;
     case 'sizes':
       return <SizesSheet />;
+    case 'browsers':
+      return <ExtSheet />;
   }
 }

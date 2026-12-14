@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, Platform } from 'react-native';
 
 import { daysUntil, label } from '@/lib/dates';
 import { syncVault } from '@/lib/vault';
@@ -75,6 +75,7 @@ export function Settings() {
         <NavRow onPress={() => s.openSheet({ type: 'notifSettings' })} title="Notifications" sub="friend requests · friends’ birthdays" />
         <NavRow onPress={() => s.openSheet({ type: 'privacy' })} title="Privacy defaults" sub={`new shinies go to ${s.lists.find((l) => l.id === s.lastList)?.name ?? 'My wants'} · ${s.lists.find((l) => l.id === 'w')?.vis === 'me' ? 'only you can see' : 'friends can see'}`} />
         <NavRow onPress={() => s.go({ name: 'trash' })} title="Recently deleted" sub="bring back shinies and lists you deleted" />
+        {Platform.OS === 'web' ? <NavRow onPress={() => s.openSheet({ type: 'browsers' })} title="Chrome extension" sub="add from any shop in one click" /> : null}
         <NavRow onPress={() => s.openSheet({ type: 'handle' })} title="Account" sub={`@${p.handle}${s.phone?.last2 ? ` · phone ending in ${s.phone.last2}` : ''}${s.googleLinked ? ' · Google' : ''}`} />
         <NavRow
           onPress={() => {
