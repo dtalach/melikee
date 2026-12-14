@@ -231,8 +231,14 @@ export function PrivacySheet() {
       </View>
       <ToggleRow title="Friends can see My wants" sub={main.vis === 'me' ? 'private until you share it' : 'friends you pick see what you add'} on={main.vis !== 'me'} onPress={() => s.setVis('w', main.vis === 'me' ? 'friends' : 'me')} />
       <ToggleRow
+        title="Let people find me by my name"
+        sub={s.findByName ? 'people can search your first or last name · you approve every request' : 'only your @handle (or number) finds you'}
+        on={s.findByName}
+        onPress={() => s.setFindByName(!s.findByName)}
+      />
+      <ToggleRow
         title="Let people find me by my number"
-        sub={s.findByPhone ? 'someone who types your whole number can send a request · your number is never shown' : 'only your @handle finds you'}
+        sub={s.findByPhone ? 'someone with your number — typed in or in their contacts — can send a request · your number is never shown' : 'only your @handle finds you'}
         on={s.findByPhone}
         onPress={() => s.setFindByPhone(!s.findByPhone)}
       />

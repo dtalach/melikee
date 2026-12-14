@@ -32,6 +32,8 @@ export type Account = {
   name?: string;
   /** Others can find this account by its full phone number. Missing = on. */
   findByPhone?: boolean;
+  /** Others can find this account by its name (search, autocomplete). Missing = on. */
+  findByName?: boolean;
 };
 
 export const sha = (s: string) => createHash('sha256').update(s).digest('hex');

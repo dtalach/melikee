@@ -147,6 +147,8 @@ type Content = {
   sent: SentInvite[];
   /** Others can find me by my full phone number. */
   findByPhone: boolean;
+  /** Others can find me by my name (server-side setting). */
+  findByName: boolean;
   /** Gift inspiration: the current batch (persisted so the tab opens instantly) and how it was asked for. */
   /** `next`: the following page, fetched while the person looks at `cards`, so scrolling on is instant. */
   ideas: { cards: IdeaCard[]; next?: IdeaCard[]; themes: Theme[]; budget: Budget; at: number };
@@ -294,6 +296,7 @@ type Actions = {
   removeFriend: (uid: string) => Promise<void>;
   blockFriend: (uid: string) => Promise<void>;
   setFindByPhone: (on: boolean) => void;
+  setFindByName: (on: boolean) => void;
 
   // gift inspiration
   /** Fetch ideas: a fresh batch, or `more` added to the end. */
@@ -341,6 +344,7 @@ function freshContent(): Content {
     requests: [],
     sent: [],
     findByPhone: true,
+    findByName: true,
     feedLocal: {},
     ideas: { cards: [], next: [], themes: [], budget: 'any', at: 0 },
     ideaFeedback: { liked: [], disliked: [] },
@@ -823,6 +827,15 @@ export const useApp = create<AppState>()(
           }
         });
       },
+      setFindByName: (on) => {
+        set({ findByName: on });
+        void friendAction(get().ownerSecret, { action: 'settings', findByName: on }).then((r) => {
+          if (!r.ok) {
+            set({ findByName: !on });
+            get().showToast(r.message);
+          }
+        });
+      },
 
       wantToo: (id) => {
         const s = get();
@@ -1245,6 +1258,7 @@ function applyFriends(s: AppState, r: SyncResponse): Partial<AppState> {
     requests,
     sent,
     findByPhone: r.me.findByPhone,
+    findByName: r.me.findByName !== false,
     ...birthdayFromAccount(s, r.me.birth),
     notifs: fresh.length ? [...fresh, ...s.notifs] : s.notifs,
   };

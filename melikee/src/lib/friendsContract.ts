@@ -16,7 +16,15 @@ export type Person = {
 
 export type Relation = 'none' | 'friends' | 'outgoing' | 'incoming';
 
-export type SearchResult = Person & { state: Relation };
+/** Friends we have in common: how many, and a couple of their names. */
+export type Mutual = { count: number; names: string[] };
+
+export type SearchResult = Person & {
+  state: Relation;
+  mutual?: Mutual;
+  /** Contacts: which of the numbers sent matched (index into the request's phones). */
+  contact?: number;
+};
 
 export type FriendListView = {
   id: string;
@@ -41,7 +49,7 @@ export type Pending = Person & { at: number };
 export type SyncResponse = {
   ok: true;
   /** `birth`: the account's own birthday (month 1–12), only ever sent to the account itself. */
-  me: { uid: string; handle: string; findByPhone: boolean; birth?: { year: number; month: number; day: number } };
+  me: { uid: string; handle: string; findByPhone: boolean; findByName: boolean; birth?: { year: number; month: number; day: number } };
   friends: FriendView[];
   incoming: Pending[];
   outgoing: Pending[];
@@ -50,9 +58,15 @@ export type SyncResponse = {
 export type FriendsRequest =
   | { action: 'sync'; secret: string }
   | { action: 'search'; secret: string; q: string }
+  /** People you may know: friends of friends. */
+  | { action: 'suggest'; secret: string }
+  /** Don't suggest this person again. */
+  | { action: 'hide'; secret: string; uid: string }
+  /** Which of these phone numbers (from the person's contacts) are on MeLikee. Nothing is kept. */
+  | { action: 'contacts'; secret: string; phones: string[] }
   | { action: 'request' | 'accept' | 'decline' | 'cancel' | 'remove' | 'block'; secret: string; uid: string }
   | { action: 'access'; secret: string; uid: string; list: string; on: boolean }
-  | { action: 'settings'; secret: string; findByPhone?: boolean; birthday?: { month: number; day: number; year?: number } }
+  | { action: 'settings'; secret: string; findByPhone?: boolean; findByName?: boolean; birthday?: { month: number; day: number; year?: number } }
   | { action: 'dibs'; secret: string; uid: string; list: string; itemId: number; claim: boolean };
 
 export type FriendsError = {
