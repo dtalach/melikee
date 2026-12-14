@@ -3,25 +3,33 @@ import { useEffect, useState } from 'react';
 import { Linking, TextInput, View } from 'react-native';
 
 import type { SearchResult } from '@/lib/friendsContract';
-import { searchPeople } from '@/lib/friends';
+import { PersonRow, usePeopleActions, useSuggestions } from '@/components/PersonRow';
+import { contactPicker, matchContacts, pickContacts, searchPeople } from '@/lib/friends';
 import { profileLink } from '@/lib/links';
 import { QrStub } from '@/screens/Friends';
 import { WantButton } from '@/screens/Feed';
 import { useApp } from '@/store/useApp';
 import { brand, font, palette } from '@/theme/tokens';
 import { Search } from '@/ui/icons';
-import { AccentButton, Avatar, ChipButton, PhotoBox, SectionLabel, SheetTitle, T, Tap, noOutline, TextLink } from '@/ui/primitives';
+import { AccentButton, ChipButton, PhotoBox, SectionLabel, SheetTitle, T, Tap, noOutline, TextLink } from '@/ui/primitives';
 
 export function InviteSheet() {
   const s = useApp((st) => st);
   const [q, setQ] = useState('');
   const [copied, setCopied] = useState(false);
   const [results, setResults] = useState<SearchResult[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [suggested, setSuggested] = useSuggestions();
+  const [contacts, setContacts] = useState<SearchResult[] | null>(null);
+  const [contactNames, setContactNames] = useState<string[]>([]);
+  const [checking, setChecking] = useState(false);
+  const found = usePeopleActions(setResults);
+  const maybe = usePeopleActions(setSuggested);
+  const mine = usePeopleActions(setContacts);
   const link = profileLink(s.profile.handle);
   const secret = s.ownerSecret;
   const needle = q.trim();
-  const searching = needle.replace(/^@/, '').length >= 2;
+  const searching = needle.replace(/^@/, '').length >= 1;
+  const canPick = contactPicker() !== null;
 
   // Search as you type, a moment after the last keystroke.
   useEffect(() => {
@@ -33,24 +41,30 @@ export function InviteSheet() {
       }
       const r = await searchPeople(secret, needle);
       if (live) setResults(r.ok ? r.results : []);
-    }, 300);
+    }, 150);
     return () => {
       live = false;
       clearTimeout(t);
     };
   }, [needle, searching, secret]);
 
-  const act = async (p: SearchResult) => {
-    setBusy(p.uid);
-    if (p.state === 'incoming') {
-      await s.acceptRequest(p.uid);
-      setResults((rs) => rs?.map((x) => (x.uid === p.uid ? { ...x, state: 'friends' } : x)) ?? null);
-    } else {
-      const err = await s.sendRequest(p.uid, p.name);
-      if (err) s.showToast(err);
-      else setResults((rs) => rs?.map((x) => (x.uid === p.uid ? { ...x, state: 'outgoing' } : x)) ?? null);
+  const fromContacts = async () => {
+    try {
+      const picked = await pickContacts();
+      if (!picked || !picked.phones.length) return;
+      setChecking(true);
+      const r = await matchContacts(secret, picked.phones);
+      if (!r.ok) s.showToast(r.message);
+      else {
+        setContactNames(picked.names);
+        setContacts(r.results);
+        if (!r.results.length) s.showToast('None of them are on MeLikee yet — send them your link');
+      }
+    } catch {
+      // They closed the picker.
+    } finally {
+      setChecking(false);
     }
-    setBusy(null);
   };
 
   return (
@@ -61,57 +75,63 @@ export function InviteSheet() {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="@handle or phone number"
+          placeholder="Name, @handle or phone number"
           placeholderTextColor={palette.muted}
           autoCapitalize="none"
           autoCorrect={false}
+          autoFocus
           accessibilityLabel="Search people"
           style={{ flex: 1, fontSize: 13, fontFamily: font[600], color: palette.text, padding: 0 , ...noOutline }}
         />
       </View>
-      <View style={{ gap: 8 }}>
-        {!searching ? (
+      {searching ? (
+        <View style={{ gap: 8 }}>
+          {results && results.length === 0 ? (
+            <T size={12} color={palette.muted} style={{ textAlign: 'center', padding: 4 }}>
+              Nobody by that name yet — send them your link below.
+            </T>
+          ) : null}
+          {(results ?? []).map((p) => (
+            <PersonRow key={p.uid} p={p} busy={found.busy === p.uid} onAct={(x) => void found.act(x)} />
+          ))}
+        </View>
+      ) : (
+        <>
           <T size={12} color={palette.muted} style={{ textAlign: 'center', padding: 4, lineHeight: 18 }}>
-            Type a friend’s @handle, or their whole phone number.
+            Type a first or last name, an @handle, or a whole phone number.
           </T>
-        ) : results && results.length === 0 ? (
-          <T size={12} color={palette.muted} style={{ textAlign: 'center', padding: 4 }}>
-            Nobody by that name yet — send them your link below.
-          </T>
-        ) : null}
-        {searching && results
-          ? results.map((p) => {
-              const label = p.state === 'friends' ? 'Friends ✓' : p.state === 'outgoing' ? 'Requested ✓' : p.state === 'incoming' ? 'Accept' : 'Add';
-              const done = p.state === 'friends' || p.state === 'outgoing';
-              return (
-                <View key={p.uid} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Avatar initial={(p.name[0] ?? '?').toUpperCase()} size={38} ring={palette.deep} gap={palette.chip} w={700} fontSize={13} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <T size={13} w={700} numberOfLines={1}>
-                      {p.name === p.handle ? '' : `${p.name} `}
-                      <T size={13} w={600} color={palette.vio}>
-                        @{p.handle}
-                      </T>
-                    </T>
-                    <T size={11} color={palette.muted}>
-                      {p.state === 'incoming' ? 'wants to be friends' : p.state === 'friends' ? 'already friends' : 'on MeLikee'}
-                    </T>
-                  </View>
-                  <Tap
-                    disabled={done || busy === p.uid}
-                    onPress={() => void act(p)}
-                    accessibilityLabel={`${label} ${p.handle}`}
-                    style={{ backgroundColor: done ? palette.chip : brand.lime, borderWidth: 1, borderColor: palette.vio44, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 999, opacity: busy === p.uid ? 0.6 : 1 }}
-                  >
-                    <T size={11.5} w={800} color={done ? palette.muted : brand.limeInk}>
-                      {label}
-                    </T>
-                  </Tap>
-                </View>
-              );
-            })
-          : null}
-      </View>
+          {contacts ? (
+            <View style={{ gap: 8 }}>
+              <SectionLabel>FROM YOUR CONTACTS</SectionLabel>
+              {contacts.map((p) => (
+                <PersonRow key={p.uid} p={p} contactName={p.contact !== undefined ? contactNames[p.contact] || undefined : undefined} busy={mine.busy === p.uid} onAct={(x) => void mine.act(x)} />
+              ))}
+            </View>
+          ) : canPick ? (
+            <Tap
+              onPress={() => void fromContacts()}
+              disabled={checking}
+              accessibilityRole="button"
+              style={{ backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.vio44, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 12, opacity: checking ? 0.6 : 1 }}
+            >
+              <T size={12.5} w={700}>
+                {checking ? 'Checking…' : 'Find friends from your contacts'}
+              </T>
+              <T size={11} color={palette.muted} style={{ marginTop: 2 }}>
+                Pick who to check. Numbers are matched once, never saved.
+              </T>
+            </Tap>
+          ) : null}
+          {suggested?.length ? (
+            <View style={{ gap: 8 }}>
+              <SectionLabel>PEOPLE YOU MAY KNOW</SectionLabel>
+              {suggested.map((p) => (
+                <PersonRow key={p.uid} p={p} busy={maybe.busy === p.uid} onAct={(x) => void maybe.act(x)} onHide={maybe.hide} />
+              ))}
+            </View>
+          ) : null}
+        </>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1, height: 1, backgroundColor: palette.vio33 }} />
         <SectionLabel>NOT ON MELIKEE YET?</SectionLabel>

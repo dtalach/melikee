@@ -8,6 +8,7 @@ import { brand, font, palette, ringSoon } from '@/theme/tokens';
 import { Gift, Search } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
 import { AccessChip, Avatar, Card, LimePill, SectionLabel, T, Tap, noOutline } from '@/ui/primitives';
+import { PersonRow, usePeopleActions, useSuggestions } from '@/components/PersonRow';
 import { EmptyGlow } from './shared';
 
 /** The checkerboard stand-in for a QR code, as drawn in the prototype. */
@@ -190,6 +191,8 @@ export function Friends() {
               </T>
             ) : null}
 
+            {!q ? <MayKnow /> : null}
+
             <SectionLabel style={{ marginTop: 4 }}>HAVE YOUR LINK — NOT ON MELIKEE</SectionLabel>
             <Card style={{ paddingVertical: 4, paddingHorizontal: 14 }}>
               {s.linkHolders.map((h) => (
@@ -255,5 +258,32 @@ export function Friends() {
         )}
       </ScrollView>
     </Appear>
+  );
+}
+
+/** Friends of friends, top three; the rest are in Find. */
+function MayKnow() {
+  const openSheet = useApp((st) => st.openSheet);
+  const [list, setList] = useSuggestions();
+  const { busy, act, hide } = usePeopleActions(setList);
+  if (!list?.length) return null;
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+        <SectionLabel style={{ flex: 1 }}>PEOPLE YOU MAY KNOW</SectionLabel>
+        {list.length > 3 ? (
+          <Tap onPress={() => openSheet({ type: 'invite' })} style={{ minHeight: 32, justifyContent: 'center' }}>
+            <T size={11.5} w={700} color={palette.vio}>
+              See all {list.length}
+            </T>
+          </Tap>
+        ) : null}
+      </View>
+      <Card style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 12 }}>
+        {list.slice(0, 3).map((p) => (
+          <PersonRow key={p.uid} p={p} busy={busy === p.uid} onAct={(x) => void act(x)} onHide={hide} />
+        ))}
+      </Card>
+    </>
   );
 }
