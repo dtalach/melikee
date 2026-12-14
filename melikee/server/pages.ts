@@ -200,8 +200,11 @@ export const pageKey = (h: string) => `page:${h}`;
 export const dibsKey = (h: string, list: string) => `dibs:${h}:${list}`;
 export const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/** Paths the site itself serves (src/lib/links.ts RESERVED_HANDLES). */
+const RESERVED = new Set(['g', 'api', 'assets', '_expo', 'melikee', 'admin', 'privacy', 'terms', 'rescue']);
+
 export function validHandle(h: unknown): h is string {
-  return typeof h === 'string' && HANDLE.test(h);
+  return typeof h === 'string' && HANDLE.test(h) && !RESERVED.has(h);
 }
 
 /** Drops anything that shouldn't leave the device or doesn't fit the contract. */

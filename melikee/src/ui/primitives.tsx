@@ -542,3 +542,14 @@ export function SheetTitle({ children, sub }: { children: ReactNode; sub?: strin
     </View>
   );
 }
+
+/** The small "BETA" tag beside the MeLikee wordmark: it's early, non-commercial software. */
+export function BetaTag({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View accessibilityLabel="beta" style={[{ borderWidth: 1, borderColor: palette.muted, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }, style]}>
+      <T size={9.5} w={500} color={palette.muted} style={{ letterSpacing: 1.2 }}>
+        BETA
+      </T>
+    </View>
+  );
+}

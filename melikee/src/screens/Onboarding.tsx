@@ -7,7 +7,7 @@
  *   verify:   for anyone already using the app without a verified phone
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { Linking, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { handleNote, useHandleCheck } from '@/components/useHandleCheck';
@@ -19,7 +19,8 @@ import { useApp } from '@/store/useApp';
 import { brand, font, palette } from '@/theme/tokens';
 import { Chevron } from '@/ui/icons';
 import { Appear } from '@/ui/motion';
-import { AccentButton, Field, LimeButton, noOutline, SectionLabel, Select, T, Tap, TextLink } from '@/ui/primitives';
+import { LEGAL } from '@/lib/links';
+import { AccentButton, BetaTag, Field, LimeButton, noOutline, SectionLabel, Select, T, Tap, TextLink } from '@/ui/primitives';
 
 /** 'google': signing up with Google (birthday, then handle; no phone). */
 type Mode = 'signup' | 'signin' | 'verify' | 'google';
@@ -267,7 +268,10 @@ export function Onboarding() {
           {step === 'welcome' ? (
             <>
               <View style={{ flex: 1, justifyContent: 'flex-end', gap: 14, paddingBottom: 40 }}>
-                <SectionLabel>MeLikee</SectionLabel>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <SectionLabel>MeLikee</SectionLabel>
+                  <BetaTag />
+                </View>
                 <T size={56} w={200} style={{ letterSpacing: -2.4, lineHeight: 60 }}>
                   {'Ooh.\nShiny.'}
                 </T>
@@ -291,6 +295,17 @@ export function Onboarding() {
                   go('phone');
                 }}
               />
+              <T size={11.5} color={palette.muted} style={{ textAlign: 'center', lineHeight: 17 }}>
+                A free side project, in beta. By continuing you agree to the{' '}
+                <T size={11.5} color={palette.muted} style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL(LEGAL.terms)} accessibilityRole="link">
+                  Terms
+                </T>{' '}
+                and{' '}
+                <T size={11.5} color={palette.muted} style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL(LEGAL.privacy)} accessibilityRole="link">
+                  Privacy policy
+                </T>
+                .
+              </T>
             </>
           ) : null}
 
