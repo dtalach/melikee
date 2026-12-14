@@ -16,6 +16,7 @@
 import type { Item } from '../src/store/types';
 import type { Rec, VaultList, VaultRequest, VaultResponse, VaultSettings } from '../src/lib/vaultContract';
 import { sha } from './auth';
+import { deletionAlert } from './backup';
 import { getStore } from './pages';
 
 /**
@@ -177,6 +178,15 @@ export async function syncAccount(key: string, req: Omit<VaultRequest, 'secret'>
   for (const id of dropPhotos) await s.hdel(photoKey(key), id);
 
   const current = rev || (await s.get<number>(revKey(key))) || 0;
+
+  // A lot deleted in a day: an extra email backup (when they're on).
+  if (Object.entries(writes).some(([f, r]) => f.startsWith('i:') && r.del && r.wasAt === now)) {
+    const recent = Object.entries(merged).filter(([, r]) => r.del && r.was && (r.wasAt ?? 0) >= now - 86_400_000);
+    await deletionAlert(key, {
+      lists: recent.filter(([f]) => f.startsWith('l:')).map(([, r]) => r.was as VaultList),
+      items: recent.filter(([f]) => f.startsWith('i:')).map(([, r]) => r.was as Item),
+    });
+  }
 
   // Everything after the cursor, with photos for the shinies that carry one.
   // A whole account's photos can be more than one answer may hold (a new

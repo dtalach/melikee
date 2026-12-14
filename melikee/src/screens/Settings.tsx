@@ -85,6 +85,7 @@ export function Settings() {
           title="Backup"
           sub={backupLine(s.vaultState, s.vault.savedAt, !!s.phone)}
         />
+        <NavRow onPress={() => s.openSheet({ type: 'backups' })} title="Email backups" sub="a copy of your lists in your inbox, weekly or monthly" />
 
         {archived.length ? (
           <>
