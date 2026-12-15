@@ -71,6 +71,13 @@ export async function sync(secret: string, req: VaultRequest): Promise<Extract<V
   return syncAccount(key, req);
 }
 
+/** The account's current revision, and nothing else: two small reads. Devices ask this often. */
+export async function peek(secret: string): Promise<{ ok: true; rev: number }> {
+  const key = await accountKey(secret);
+  if (!key) throw new VaultError('signed_out', 'Verify your phone to back up your lists.');
+  return { ok: true, rev: Number((await getStore().get<number>(revKey(key))) ?? 0) };
+}
+
 /** What an account has right now, live records only (no tombstones). For the Chrome extension's quick add. */
 export async function readVault(key: string): Promise<{ lists: VaultList[]; items: Item[]; settings: VaultSettings | null }> {
   const all = await getStore().hgetall<Stored<unknown>>(vaultKey(key));

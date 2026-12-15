@@ -13,13 +13,17 @@
  *   version runs) uploads everything on the phone instead.
  */
 import { apiBase } from './match';
-import type { Rec, VaultList, VaultRequest, VaultResponse, VaultSettings } from './vaultContract';
+import { AppState as RNAppState } from 'react-native';
+
+import type { PeekResponse, Rec, VaultList, VaultRequest, VaultResponse, VaultSettings } from './vaultContract';
 import { useApp, type AppState, type VaultBook } from '@/store/useApp';
 import type { Item, WishList } from '@/store/types';
 
 const DEBOUNCE_MS = 1200;
 const RETRY_MS = 30_000;
 const PULL_EVERY_MS = 5 * 60_000;
+/** While the app is on screen, ask "anything new?" this often (cheap), and sync only if so. */
+const PEEK_EVERY_MS = 15_000;
 /** One call stays well under the server's limits. */
 const BATCH_RECORDS = 150;
 /** Under the database's 1 MB limit for one write. */
@@ -332,9 +336,32 @@ export function syncVault(): Promise<void> {
   return running;
 }
 
+/** On screen right now? (A hidden browser tab or a backgrounded app isn't.) */
+function onScreen() {
+  if (typeof document !== 'undefined' && document.visibilityState) return document.visibilityState === 'visible';
+  return RNAppState.currentState === 'active';
+}
+
 /**
- * Start backing up: watch for changes, sync now, and check for news every few
- * minutes. Returns a stop function. Shell calls this once.
+ * Something changed elsewhere (another device, the Chrome extension)? Ask for
+ * just the revision; sync only when it has moved past ours.
+ */
+async function peekForNews() {
+  const s = useApp.getState();
+  if (running || !onScreen() || !s.onboarded || !s.phone || s.vault.cursor == null) return;
+  try {
+    const res = await fetch(`${apiBase()}/api/vault`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: s.ownerSecret, peek: true }) });
+    const r = (await res.json().catch(() => null)) as PeekResponse | null;
+    if (r?.ok && r.rev > (useApp.getState().vault.cursor ?? 0)) void syncVault();
+  } catch {
+    // Offline: the regular sync will notice.
+  }
+}
+
+/**
+ * Start backing up: watch for changes, sync now, peek for news every 15
+ * seconds while on screen, and sync anyway every few minutes. Returns a stop
+ * function. Shell calls this once.
  */
 export function startVault() {
   const unsub = useApp.subscribe((s, prev) => {
@@ -344,9 +371,11 @@ export function startVault() {
   });
   schedule(0);
   const every = setInterval(() => void syncVault(), PULL_EVERY_MS);
+  const peeks = setInterval(() => void peekForNews(), PEEK_EVERY_MS);
   return () => {
     unsub();
     clearInterval(every);
+    clearInterval(peeks);
     if (timer) clearTimeout(timer);
   };
 }

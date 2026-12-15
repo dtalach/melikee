@@ -1,11 +1,11 @@
 /**
  * POST /api/vault — the account's own copy of its lists, shinies, photos and
  * settings. Send what changed and the last revision you have; get back
- * everything newer. See src/lib/vaultContract.ts and server/vault.ts.
+ * everything newer. With `peek: true`, just the current revision. See src/lib/vaultContract.ts and server/vault.ts.
  */
 import type { VaultRequest } from '../src/lib/vaultContract';
 import { isConfigured } from '../server/pages';
-import { LIMITS, sync, VaultError } from '../server/vault';
+import { LIMITS, peek, sync, VaultError } from '../server/vault';
 
 type Req = { method?: string; body?: unknown };
 type Res = { status: (c: number) => Res; json: (b: unknown) => void; setHeader: (k: string, v: string) => void; end: () => void };
@@ -32,6 +32,7 @@ export default async function handler(req: Req, res: Res) {
   if (!b || typeof b !== 'object' || typeof b.secret !== 'string') return res.status(400).json({ ok: false, code: 'bad_request', message: 'Expected { secret, cursor }.' });
 
   try {
+    if ((b as { peek?: unknown }).peek === true) return res.status(200).json(await peek(b.secret));
     return res.status(200).json(await sync(b.secret, b));
   } catch (e) {
     if (e instanceof VaultError) return res.status(STATUS[e.code]).json({ ok: false, code: e.code, message: e.message });
