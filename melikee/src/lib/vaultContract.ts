@@ -51,6 +51,10 @@ export type VaultRequest = {
   trash?: boolean;
 };
 
+/** A cheap "anything new?": just the account's current revision (POST /api/vault with `peek: true`). */
+export type PeekRequest = { secret: string; peek: true };
+export type PeekResponse = { ok: true; rev: number } | { ok: false; code: string; message: string };
+
 export type VaultResponse =
   | {
       ok: true;
