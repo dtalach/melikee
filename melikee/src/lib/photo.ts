@@ -55,3 +55,19 @@ async function forMatching(p: { uri: string; width?: number; height?: number; ba
   if (p.base64) return { uri: p.uri, image: { data: p.base64, mediaType: 'image/jpeg' } };
   return { uri: p.uri };
 }
+
+/** The middle 1/zoom of a photo (what a zoomed-in viewfinder showed). Never throws: falls back to the whole photo. */
+export async function cropCenter<P extends { uri: string; width?: number; height?: number; base64?: string | null }>(p: P, zoom: number): Promise<P> {
+  try {
+    if (!p.width || !p.height || zoom <= 1) return p;
+    const width = Math.round(p.width / zoom);
+    const height = Math.round(p.height / zoom);
+    const ctx = ImageManipulator.manipulate(p.uri);
+    ctx.crop({ originX: Math.round((p.width - width) / 2), originY: Math.round((p.height - height) / 2), width, height });
+    const rendered = await ctx.renderAsync();
+    const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
+    return { ...p, uri: saved.uri, width: saved.width, height: saved.height, base64: saved.base64 ?? null };
+  } catch {
+    return p;
+  }
+}

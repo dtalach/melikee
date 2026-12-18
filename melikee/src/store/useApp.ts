@@ -8,9 +8,10 @@
  * every launch. Friends, requests and what friends share come from /api/friends
  * (syncFriends) and are rebuilt on every sync.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+
+import { lazyStorage } from './lazyStorage';
 
 import { daysUntil, MONTHS, parseLabel, shortDate, type MonthDay } from '@/lib/dates';
 import { fetchSync, friendAction } from '@/lib/friends';
@@ -1038,7 +1039,7 @@ export const useApp = create<AppState>()(
     {
       name: 'melikee',
       version: 4,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: lazyStorage<Partial<AppState>>(),
       partialize: (s) => {
         const { stack, sheet, toast, capture, filing, publishState, vaultState, homeTab, listsSide, ideasLoading, ideasError, dockHidden, ...rest } = s;
         void listsSide;
