@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { hostOf, isExact, matchBadge } from '@/lib/match';
-import { preparePhoto } from '@/lib/photo';
+import { cropCenter, preparePhoto } from '@/lib/photo';
 import { fillImage, listById, useApp, type CaptureMode } from '@/store/useApp';
 import { brand, font, palette } from '@/theme/tokens';
 import { Close, Photos, Sparkle, Torch } from '@/ui/icons';
@@ -25,6 +25,11 @@ import { AccentButton, ChipButton, LimeButton, LimeFill, PhotoBox, RadialGround,
 
 const MODES: CaptureMode[] = ['scan', 'snap', 'say'];
 const native = Platform.OS !== 'web';
+const MAX_ZOOM = 5;
+type Touch = { pageX: number; pageY: number };
+/** The pinch in progress, read by gesture handlers between renders (one camera at a time). */
+const g8 = { zoom: 1, pinch: null as { dist: number; zoom: number } | null };
+const spread = (t: ArrayLike<Touch>) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
 const BARCODES = ['upc_a', 'upc_e', 'ean13', 'ean8'] as const;
 
 export function Camera() {
@@ -40,12 +45,26 @@ export function Camera() {
   const [permission, requestPermission] = useCameraPermissions();
   const asked = useRef(false);
   useEffect(() => {
-    // Native can ask on arrival. The web only allows it inside a tap.
-    if (!native || asked.current || !permission || permission.granted || !permission.canAskAgain) return;
+    // Ask as soon as the camera opens (the + tap that opened it counts as the
+    // tap browsers want). Already allowed: no prompt, the camera just starts.
+    if (asked.current || !permission || permission.granted || !permission.canAskAgain) return;
     asked.current = true;
     requestPermission().catch(() => undefined);
   }, [permission, requestPermission]);
   const live = !!permission?.granted;
+
+  // Pinch to zoom: 1× to 5×. Native zooms the camera itself; the web enlarges
+  // the picture and crops the photo to match (browsers rarely let a page zoom the lens).
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    g8.zoom = 1;
+    g8.pinch = null;
+  }, []);
+  const applyZoom = (z: number) => {
+    const next = Math.round(Math.min(MAX_ZOOM, Math.max(1, z)) * 20) / 20;
+    g8.zoom = next;
+    setZoom(next);
+  };
   const denied = !!permission && !permission.granted && (!permission.canAskAgain || permission.status === 'denied');
   const ensureCamera = () => {
     if (!native && permission && !permission.granted && permission.canAskAgain) requestPermission().catch(() => undefined);
@@ -84,8 +103,10 @@ export function Camera() {
     }
     if (native) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     try {
-      const shot = await cameraRef.current.takePictureAsync({ quality: 0.8, base64: !native });
-      if (!shot) throw new Error('no photo');
+      const taken = await cameraRef.current.takePictureAsync({ quality: 0.8, base64: !native });
+      if (!taken) throw new Error('no photo');
+      // The web zooms by enlarging the picture: keep just the middle you saw.
+      const shot = !native && g8.zoom > 1 ? await cropCenter(taken, g8.zoom) : taken;
       const prepared = await preparePhoto(shot);
       void runCapture({ source: 'photo', image: prepared.image, uri: prepared.uri, thumb: prepared.thumb });
     } catch {
@@ -168,10 +189,24 @@ export function Camera() {
   };
 
   // Swipe the screen to move between modes.
+  // Two fingers: pinch to zoom.
   const [pan] = useState(() =>
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 30 && Math.abs(g.dy) < 30,
+      onStartShouldSetPanResponder: (e) => e.nativeEvent.touches.length >= 2,
+      onMoveShouldSetPanResponder: (e, g) => e.nativeEvent.touches.length >= 2 || (Math.abs(g.dx) > 30 && Math.abs(g.dy) < 30),
+      onPanResponderTerminationRequest: () => !g8.pinch,
+      onPanResponderMove: (e) => {
+        const t = e.nativeEvent.touches as unknown as ArrayLike<Touch>;
+        if (t.length < 2) return;
+        const d = spread(t);
+        if (!g8.pinch) g8.pinch = { dist: d, zoom: g8.zoom };
+        else if (g8.pinch.dist > 0) applyZoom(g8.pinch.zoom * (d / g8.pinch.dist));
+      },
       onPanResponderRelease: (_, g) => {
+        if (g8.pinch) {
+          g8.pinch = null;
+          return;
+        }
         const st = useApp.getState().capture;
         if (st.phase !== 'idle' || Math.abs(g.dx) < 60) return;
         const i = MODES.indexOf(st.mode) + (g.dx < 0 ? 1 : -1);
@@ -225,15 +260,27 @@ export function Camera() {
     <View style={{ flex: 1, backgroundColor: brand.camBottom, overflow: 'hidden' }} {...pan.panHandlers}>
       <RadialGround inner={brand.camTop} outer={brand.camBottom} cy="35%" rx="70%" ry="65%" />
       {live && !denied && !c.noLens ? (
+        <View style={[StyleSheet.absoluteFill, !native && zoom > 1 ? { transform: [{ scale: zoom }] } : null]}>
         <CameraView
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
           facing="back"
+          zoom={native ? ((zoom - 1) / (MAX_ZOOM - 1)) * 0.5 : 0}
           onCameraReady={() => setReady(true)}
           enableTorch={torch && c.mode === 'scan'}
           barcodeScannerSettings={{ barcodeTypes: [...BARCODES] }}
           onBarcodeScanned={c.mode === 'scan' && idle ? onBarcode : undefined}
         />
+        </View>
+      ) : null}
+      {live && !denied && !c.noLens && zoom > 1 && idle ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 252, alignItems: 'center', zIndex: 3 }}>
+          <Tap onPress={() => applyZoom(1)} accessibilityLabel="Zoom back out" style={{ backgroundColor: 'rgba(10,8,16,0.55)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>
+            <T size={12} w={700} color={brand.camText}>
+              {zoom.toFixed(1)}×
+            </T>
+          </Tap>
+        </View>
       ) : null}
 
       {clip && idle && !denied ? (
